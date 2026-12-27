@@ -33,9 +33,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       id: `${VIDEO_PREFIX}${video.id}`,
       type: 'movie',
       name: `${statusPrefix}${video.title}`,
-      poster: broadcast && thumbnailBaseUrl && video.thumbnail
-        ? `${thumbnailBaseUrl}/thumbnail.svg?${new URLSearchParams({ src: video.thumbnail, status: live ? 'LIVE' : 'UPCOMING', time: video.scheduledStartTime || '' })}`
-        : video.thumbnail || undefined,
+      poster: video.thumbnail || undefined,
       posterShape: 'landscape',
       description: video.description || '',
       releaseInfo: statusInfo,
