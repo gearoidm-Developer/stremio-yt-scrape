@@ -27,6 +27,7 @@ const addon = new addonBuilder({
   idPrefixes: ['ytvideo:', 'ytchannel:'],
   catalogs: [
     { type: 'movie', id: 'youtube_live_upcoming', name: 'YouTube - Live / Scheduled' },
+      { type: 'movie', id: 'youtube_todays_uploads', name: 'YouTube - Today's Uploads' },
     { type: 'channel', id: 'youtube_channels', name: 'YouTube - Channels' }
   ]
 });
