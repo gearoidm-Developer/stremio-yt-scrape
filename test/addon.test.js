@@ -18,8 +18,8 @@ const channelData = new Map([
   [whyFiles.id, { channel: { id: whyFiles.id, title: whyFiles.name, description: 'Mystery channel', url: 'https://youtube.com/@thewhyfiles' }, videos: whyFilesVideos, playlists: [{ id: 'pl2', title: 'Why Files playlists', itemCount: 8, url: 'https://www.youtube.com/playlist?list=pl2' }] }]
 ]);
 const broadcasts = [
-  { id: 'live00100001', title: 'United Stand live now', status: 'LIVE NOW', channelId: united.id, channelTitle: united.name, thumbnail: 'https://img.example/live.jpg', url: 'https://youtube.com/watch?v=live00100001' },
-  { id: 'up00100001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up00100001' },
+  { id: 'live0000001', title: 'United Stand live now', status: 'LIVE NOW', channelId: united.id, channelTitle: united.name, thumbnail: 'https://img.example/live.jpg', url: 'https://youtube.com/watch?v=live0000001' },
+  { id: 'up001000001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up001000001' },
   { id: 'nextweek001', title: 'Beyond 48 hours', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-31T19:00:00.000Z', thumbnail: 'https://img.example/next.jpg', url: 'https://youtube.com/watch?v=nextweek001' }
 ];
 
@@ -48,8 +48,8 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas.length, 2);
   assert.equal(result.metas.some(meta => meta.id === `${VIDEO_PREFIX}nextweek001`), false);
   assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
-  assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live00100001`);
-  assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up00100001`);
+  assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live0000001`);
+  assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001000001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
   assert.equal(result.metas[0].poster, 'https://img.example/live.jpg');
   assert.equal(result.metas[1].poster, 'https://img.example/up.jpg');
@@ -86,10 +86,10 @@ test('recent uploads from both channels resolve to the correct playable video', 
 
 test('live and upcoming items resolve metadata and stream identifiers', async () => {
   const handlers = makeHandlers();
-  const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live00100001` });
+  const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live0000001` });
   assert.equal(liveMeta.meta.name, '🔴 LIVE · United Stand live now');
-  const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up00100001` });
-  assert.deepEqual(upcomingStream.streams, [{ ytId: 'up00100001', title: 'YouTube video', name: 'YouTube' }]);
+  const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001000001` });
+  assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001000001', title: 'YouTube video', name: 'YouTube' }]);
 });
 
 
@@ -102,8 +102,8 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
       const base = channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name }, videos: [], playlists: [] };
       if (channel.id === united.id) return { ...base, videos: [
         ...base.videos,
-        { id: 'live00100001', title: 'Active stream replay placeholder', publishedAt: '2026-12-27T11:30:00.000Z' },
-        { id: 'up00100001', title: 'Scheduled premiere placeholder', publishedAt: '2026-12-27T11:45:00.000Z' },
+        { id: 'live0000001', title: 'Active stream replay placeholder', publishedAt: '2026-12-27T11:30:00.000Z' },
+        { id: 'up001000001', title: 'Scheduled premiere placeholder', publishedAt: '2026-12-27T11:45:00.000Z' },
         { id: 'today-later', title: 'Later today', publishedAt: '2026-12-27T11:00:00.000Z' },
         { id: 'today-early', title: 'Earlier today', publishedAt: '2026-12-27T08:00:00.000Z' }
       ]};
@@ -219,14 +219,14 @@ test('live lookup can derive broadcasts from upload playlist entries without sea
       }] };
     } else if (resource === 'playlistItems') {
       payload = { items: [{
-        contentDetails: { videoId: 'live00100001', videoPublishedAt: '2026-12-27T10:00:00Z' },
-        snippet: { title: 'Live from playlist', resourceId: { videoId: 'live00100001' } }
+        contentDetails: { videoId: 'live0000001', videoPublishedAt: '2026-12-27T10:00:00Z' },
+        snippet: { title: 'Live from playlist', resourceId: { videoId: 'live0000001' } }
       }] };
     } else if (resource === 'playlists') {
       payload = { items: [] };
     } else if (resource === 'videos') {
       payload = { items: [{
-        id: 'live00100001',
+        id: 'live0000001',
         snippet: { title: 'Live from playlist', channelId: channel.id, channelTitle: channel.name, liveBroadcastContent: 'live', thumbnails: {} },
         liveStreamingDetails: { actualStartTime: '2026-12-27T10:00:00Z' }
       }] };
