@@ -33,7 +33,7 @@ function makeHandlers() {
   return { ...handlers, counts: () => ({ feedCalls, liveCalls }) };
 }
 
-test('registry contains exactly the two requested enabled channels', () => {
+test('registry contains the configured enabled channels', () => {
   assert.equal(channels.length, 2);
   assert.deepEqual(channels.map(channel => channel.name), ['The United Stand', 'The Why Files']);
   assert.ok(channels.every(channel => channel.enabled && channel.browseEnabled && channel.monitorLive));
@@ -43,6 +43,7 @@ test('Live & Upcoming is one cross-channel movie catalogue', async () => {
   const handlers = makeHandlers();
   const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_live_upcoming' });
   assert.equal(result.metas.length, 2);
+  assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('Scheduled'), true);
@@ -83,6 +84,34 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
   assert.equal(liveMeta.meta.name, 'United Stand live now');
   const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001` });
   assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001', title: 'Why Files premiere', name: 'YouTube' }]);
+});
+
+
+test('Today's Uploads aggregates only videos published on the Dublin calendar day, newest first', async () => {
+  const today = new Date('2026-12-27T12:00:00.000Z');
+  const handlers = createHandlers({
+    channels,
+    now: () => today,
+    getChannelData: async channel => {
+      const base = channelData.get(channel.id);
+      if (channel.id === united.id) return { ...base, videos: [
+        ...base.videos,
+        { id: 'today-later', title: 'Later today', publishedAt: '2026-12-27T11:00:00.000Z' },
+        { id: 'today-early', title: 'Earlier today', publishedAt: '2026-12-27T08:00:00.000Z' }
+      ]};
+      return { ...base, videos: [
+        ...base.videos,
+        { id: 'today-why', title: 'Why Files today', publishedAt: '2026-12-27T09:00:00.000Z' }
+      ]};
+    },
+    getLiveUpcoming: async () => broadcasts
+  });
+  const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_todays_uploads' });
+  assert.deepEqual(result.metas.map(meta => meta.id), [
+    `${VIDEO_PREFIX}today-later`,
+    `${VIDEO_PREFIX}today-why`,
+    `${VIDEO_PREFIX}today-early`
+  ]);
 });
 
 test('unknown catalogues, channels and malformed IDs safely return empty results', async () => {
