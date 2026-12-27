@@ -1,7 +1,7 @@
 const fs = require('fs');
 
 const channelIDs = [
-  'UCMmvVpVB0BMS10WvwEdWLPoCQ', // Replace with your target channel IDs
+  'UCMmVpVPvBOBMS10WvwEdWLPoCQ', // Replace with your target channel IDs
 ];
 
 async function fetchYouTubeFeeds() {
@@ -11,37 +11,62 @@ async function fetchYouTubeFeeds() {
   for (const id of channelIDs) {
     try {
       console.log('API key:', apiKey);
-      const searchRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlist?part=snippet&channelId=${id}&key=${apiKey}`
+      
+      // Fetch playlists for the channel
+      const playlistRes = await fetch(
+        `https://www.googleapis.com/youtube/v3/playlists?part=snippet&channelId=${id}&key=${apiKey}`
       );
 
-      if (!searchRes.ok) {
-        console.error(`Failed to fetch search results for ${id}: HTTP ${searchRes.status}`);
-        const errorText = await searchRes.text();
+      if (!playlistRes.ok) {
+        console.error(`Failed to fetch playlists for ${id}: HTTP ${playlistRes.status}`);
+        const errorText = await playlistRes.text();
+        console.error(errorText);
         continue;
       }
 
-      const searchData = await searchRes.json();
-      const items = searchData.items || [];
+      const playlistData = await playlistRes.json();
+      const playlists = playlistData.items || [];
 
-      for (const item of items) {
-        const snippet = item.snippet;
-        const videoId = item.id?.videoId;
-        const videoTitle = snippet?.title;
+      // Iterate through each playlist to fetch its items
+      for (const playlist of playlists) {
+        const playlistId = playlist.id;
+        let nextPageToken = '';
 
-        if (videoTitle && videoId) {
-          metas.push({
-            id: `yt_${videoId}`,
-            name: videoTitle,
-            type: 'other',
-            poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-            posterShape: 'landscape',
-          });
-        }
+        do {
+          const itemsRes = await fetch(
+            `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${playlistId}&maxResults=50&pageToken=${nextPageToken}&key=${apiKey}`
+          );
+
+          if (!itemsRes.ok) {
+            console.error(`Failed to fetch playlist items for ${playlistId}: HTTP ${itemsRes.status}`);
+            break;
+          }
+
+          const itemsData = await itemsRes.json();
+          const items = itemsData.items || [];
+
+          for (const item of items) {
+            const snippet = item.snippet;
+            const videoId = snippet?.resourceId?.videoId;
+            const videoTitle = snippet?.title;
+
+            if (videoTitle && videoId) {
+              metas.push({
+                id: `yt_${videoId}`,
+                name: videoTitle,
+                type: 'other',
+                poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+                posterShape: 'landscape',
+              });
+            }
+          }
+
+          nextPageToken = itemsData.nextPageToken || '';
+        } while (nextPageToken);
       }
+
     } catch (err) {
       console.error(err);
-      console.error(await searchRes.text());
     }
   }
 
