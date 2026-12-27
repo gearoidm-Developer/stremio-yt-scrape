@@ -117,11 +117,8 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
 
   async function fetchLiveUpcoming(channels) {
     const results = await Promise.all(channels.filter(channel => channel.enabled && channel.monitorLive).map(async channel => {
-      const [liveSearch, upcomingSearch] = await Promise.all([
-        youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', eventType: 'live', order: 'date', maxResults: 50 }),
-        youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', eventType: 'upcoming', order: 'date', maxResults: 50 })
-      ]);
-      const candidates = [...(liveSearch.items || []), ...(upcomingSearch.items || [])];
+      const search = await youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', order: 'date', maxResults: 50 });
+      const candidates = search.items || [];
       const ids = [...new Set(candidates.map(result => result.id?.videoId).filter(Boolean))];
       if (!ids.length) return [];
       const details = await youtubeGet('videos', {
