@@ -102,7 +102,9 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
   }
 
   async function streamHandler(args = {}) {
-    if (args.type !== 'movie' || typeof args.id !== 'string' || !args.id.startsWith(VIDEO_PREFIX)) return { streams: [] };
+    // Videos embedded in a Stremio channel detail page are requested as type=channel;
+    // standalone Live & Upcoming entries are requested as type=movie.
+    if (!['movie', 'channel'].includes(args.type) || typeof args.id !== 'string' || !args.id.startsWith(VIDEO_PREFIX)) return { streams: [] };
     const videoId = args.id.slice(VIDEO_PREFIX.length);
     if (!videoId) return { streams: [] };
     let video = null;
