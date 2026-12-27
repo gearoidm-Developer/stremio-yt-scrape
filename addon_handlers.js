@@ -1,26 +1,42 @@
 const VIDEO_PREFIX = 'ytvideo:';
 const CHANNEL_PREFIX = 'ytchannel:';
 
-function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
+function dublinDateKey(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Dublin', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date);
+  const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () => new Date() }) {
   if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('At least one channel is required.');
   if (typeof getChannelData !== 'function' || typeof getLiveUpcoming !== 'function') {
     throw new TypeError('getChannelData and getLiveUpcoming must be functions.');
   }
 
   const enabledChannels = channels.filter(channel => channel.enabled && channel.browseEnabled);
-  const channelById = new Map(enabledChannels.map(channel => [channel.id, channel]));
   const channelBySlug = new Map(enabledChannels.map(channel => [channel.slug, channel]));
 
   function videoMeta(video, { broadcast = false } = {}) {
     const live = video.status === 'LIVE NOW';
+    const statusPrefix = broadcast ? (live ? '🔴 LIVE · ' : video.status === 'UPCOMING' ? '🟡 UPCOMING · ' : '') : '';
+    const statusInfo = live
+      ? 'LIVE NOW'
+      : video.status === 'UPCOMING' && video.scheduledStartTime
+        ? `UPCOMING · ${new Date(video.scheduledStartTime).toLocaleString('en-IE', { timeZone: 'Europe/Dublin' })}`
+        : video.publishedAt ? new Date(video.publishedAt).toISOString().slice(0, 10) : undefined;
     return {
       id: `${VIDEO_PREFIX}${video.id}`,
       type: 'movie',
-      name: video.title,
+      name: `${statusPrefix}${video.title}`,
       poster: video.thumbnail || undefined,
       posterShape: 'landscape',
       description: video.description || '',
-      releaseInfo: live ? 'LIVE NOW' : video.scheduledStartTime ? `Scheduled ${new Date(video.scheduledStartTime).toLocaleString('en-IE', { timeZone: 'Europe/Dublin' })}` : (video.publishedAt ? new Date(video.publishedAt).toISOString().slice(0, 10) : undefined),
+      releaseInfo: statusInfo,
+      genres: broadcast ? [live ? 'LIVE' : 'UPCOMING'] : undefined,
       links: [{ name: video.channelTitle || 'YouTube channel', category: 'channel', url: `https://www.youtube.com/channel/${video.channelId}` }]
     };
   }
@@ -29,6 +45,15 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
     if (args.type === 'movie' && args.id === 'youtube_live_upcoming') {
       const broadcasts = await getLiveUpcoming(channels);
       return { metas: broadcasts.map(video => videoMeta(video, { broadcast: true })) };
+    }
+    if (args.type === 'movie' && args.id === 'youtube_todays_uploads') {
+      const today = dublinDateKey(now());
+      const channelFeeds = await Promise.all(enabledChannels.map(channel => getChannelData(channel)));
+      const uploads = channelFeeds.flatMap(data => data.videos || [])
+        .filter(video => dublinDateKey(video.publishedAt) === today)
+        .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+      const unique = [...new Map(uploads.map(video => [video.id, video])).values()];
+      return { metas: unique.map(video => videoMeta(video)) };
     }
     if (args.type === 'channel' && args.id === 'youtube_channels') {
       const metas = await Promise.all(enabledChannels.map(async channel => {
@@ -96,14 +121,12 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
       const broadcasts = await getLiveUpcoming(channels);
       const broadcast = broadcasts.find(item => item.id === videoId);
       if (!broadcast) return { meta: null };
-      return { meta: { ...videoMeta(broadcast), background: broadcast.thumbnail || undefined, website: broadcast.url, behaviorHints: { defaultVideoId: videoId } } };
+      return { meta: { ...videoMeta(broadcast, { broadcast: true }), background: broadcast.thumbnail || undefined, website: broadcast.url, behaviorHints: { defaultVideoId: videoId } } };
     }
     return { meta: null };
   }
 
   async function streamHandler(args = {}) {
-    // Videos embedded in a Stremio channel detail page are requested as type=channel;
-    // standalone Live & Upcoming entries are requested as type=movie.
     if (!['movie', 'channel'].includes(args.type) || typeof args.id !== 'string' || !args.id.startsWith(VIDEO_PREFIX)) return { streams: [] };
     const videoId = args.id.slice(VIDEO_PREFIX.length);
     if (!videoId) return { streams: [] };
@@ -124,4 +147,4 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
   return { catalogHandler, metaHandler, streamHandler };
 }
 
-module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX };
+module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey };
