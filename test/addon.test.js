@@ -73,10 +73,10 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.description, 'Mystery channel');
   assert.equal(result.meta.links.some(link => link.category === 'Playlists'), true);
   assert.equal(result.meta.videos.length, 1);
-  assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}${whyFiles.id}:xyz78900001`);
+  assert.equal(result.meta.videos[0].id, `${LEGACY_VIDEO_PREFIX}xyz78900001`);
   assert.equal(result.meta.videos[0].title, 'The Why Files episode');
   assert.deepEqual(result.meta.videos[0].streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
-  const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}${whyFiles.id}:xyz78900001` });
+  const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${LEGACY_VIDEO_PREFIX}xyz78900001` });
   assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
 });
 
