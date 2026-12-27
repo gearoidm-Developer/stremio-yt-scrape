@@ -4,14 +4,25 @@
       "id": "UCMmVPVb0BwSIOWVeDwlPocQ",
       "slug": "the-united-stand",
       "name": "The United Stand",
-      "catalogId": "united_stand_latest",
       "enabled": true,
       "browseEnabled": true,
-      "monitorLive": false,
+      "monitorLive": true,
       "priority": 1,
-      "maxVideos": 10,
+      "maxVideos": 20,
       "poster": "https://yt3.googleusercontent.com/ytc/AIdro_k-placeholder=s900-c-k-c0x00ffffff-no-rj",
       "background": "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=1600"
+    },
+    {
+      "id": "UCIFk2uvCNcEmZ77g0ESKLcQ",
+      "slug": "the-why-files",
+      "name": "The Why Files",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 2,
+      "maxVideos": 20,
+      "poster": "https://yt3.googleusercontent.com/ytc/AIdro_k-placeholder=s900-c-k-c0x00ffffff-no-rj",
+      "background": "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1600"
     }
   ]
 }
