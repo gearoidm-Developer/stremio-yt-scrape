@@ -4,6 +4,10 @@ compatibility_date = "2026-12-27"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [vars]
 ENVIRONMENT = "staging"
 YOUTUBE_CACHE_TTL_MS = "3600000"
@@ -16,3 +20,6 @@ name = "stremio-youtube-production"
 ENVIRONMENT = "production"
 YOUTUBE_CACHE_TTL_MS = "3600000"
 YOUTUBE_LIVE_CACHE_TTL_MS = "3600000"
+
+[env.production.observability]
+enabled = false
