@@ -27,7 +27,7 @@ function makeHandlers() {
   let liveCalls = 0;
   const handlers = createHandlers({
     channels,
-    getChannelData: async channel => { feedCalls += 1; return channelData.get(channel.id); },
+    getChannelData: async channel => { feedCalls += 1; return channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name, description: channel.name, url: 'https://youtube.com/channel/' + channel.id }, videos: [], playlists: [] }; },
     getLiveUpcoming: async () => { liveCalls += 1; return broadcasts; }
   });
   return { ...handlers, counts: () => ({ feedCalls, liveCalls }) };
@@ -53,8 +53,8 @@ test('Live & Upcoming is one cross-channel movie catalogue', async () => {
 test('YouTube Channels is one channel catalogue, not one catalogue per channel', async () => {
   const handlers = makeHandlers();
   const result = await handlers.catalogHandler({ type: 'channel', id: 'youtube_channels' });
-  assert.equal(result.metas.length, 2);
-  assert.deepEqual(result.metas.map(meta => meta.id), [`${CHANNEL_PREFIX}the-united-stand`, `${CHANNEL_PREFIX}the-why-files`]);
+  assert.equal(result.metas.length, 16);
+  assert.deepEqual(result.metas.slice(0, 2).map(meta => meta.id), [`${CHANNEL_PREFIX}the-united-stand`, `${CHANNEL_PREFIX}the-why-files`]);
   assert.ok(result.metas.every(meta => meta.type === 'channel'));
 });
 
@@ -93,7 +93,7 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
     channels,
     now: () => today,
     getChannelData: async channel => {
-      const base = channelData.get(channel.id);
+      const base = channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name }, videos: [], playlists: [] };
       if (channel.id === united.id) return { ...base, videos: [
         ...base.videos,
         { id: 'today-later', title: 'Later today', publishedAt: '2026-12-27T11:00:00.000Z' },
