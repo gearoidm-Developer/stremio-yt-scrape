@@ -54,7 +54,7 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.match(result.metas[0].poster, /^https:\/\/staging\.example\.workers\.dev\/cdn-cgi\/image\/format=jpeg/);
   assert.match(result.metas[0].poster, /badge-live\.svg/);
   assert.match(result.metas[1].poster, /badge-upcoming\.svg/);
-  assert.match(result.metas[1].poster, /img\\.example\\/up\\.jpg$/);
+  assert.ok(result.metas[1].poster.endsWith('https://img.example/up.jpg'));
   assert.equal(handlers.counts().liveCalls, 1);
 });
 
