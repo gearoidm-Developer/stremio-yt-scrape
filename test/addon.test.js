@@ -7,11 +7,11 @@ const channels = registry.channels;
 const united = channels[0];
 const whyFiles = channels[1];
 const unitedVideos = [
-  { id: 'abc12300001', title: 'Latest United Stand video', description: 'United update', publishedAt: '2026-12-26T18:30:00.000Z', thumbnail: 'https://img.example/abc12300001.jpg', url: 'https://www.youtube.com/watch?v=abc12300001' },
-  { id: 'def45600001', title: 'Previous United Stand video', description: 'Previous update', publishedAt: '2026-12-25T12:00:00.000Z', thumbnail: 'https://img.example/def45600001.jpg', url: 'https://www.youtube.com/watch?v=def45600001' }
+  { id: 'abc12300001', channelId: united.id, title: 'Latest United Stand video', description: 'United update', publishedAt: '2026-12-26T18:30:00.000Z', thumbnail: 'https://img.example/abc12300001.jpg', url: 'https://www.youtube.com/watch?v=abc12300001' },
+  { id: 'def45600001', channelId: united.id, title: 'Previous United Stand video', description: 'Previous update', publishedAt: '2026-12-25T12:00:00.000Z', thumbnail: 'https://img.example/def45600001.jpg', url: 'https://www.youtube.com/watch?v=def45600001' }
 ];
 const whyFilesVideos = [
-  { id: 'xyz78900001', title: 'The Why Files episode', description: 'A mystery', publishedAt: '2026-12-24T12:00:00.000Z', thumbnail: 'https://img.example/xyz78900001.jpg', url: 'https://www.youtube.com/watch?v=xyz78900001' }
+  { id: 'xyz78900001', channelId: whyFiles.id, title: 'The Why Files episode', description: 'A mystery', publishedAt: '2026-12-24T12:00:00.000Z', thumbnail: 'https://img.example/xyz78900001.jpg', url: 'https://www.youtube.com/watch?v=xyz78900001' }
 ];
 const channelData = new Map([
   [united.id, { channel: { id: united.id, title: united.name, description: 'United channel', url: 'https://youtube.com/@theunitedstand' }, videos: unitedVideos, playlists: [{ id: 'pl1', title: 'United playlists', itemCount: 4, url: 'https://www.youtube.com/playlist?list=pl1' }] }],
@@ -49,8 +49,8 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas.some(meta => meta.id === `${VIDEO_PREFIX}nextweek001`), false);
   assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
   assert.equal(result.metas[0].name.includes('United Stand live now'), true);
-  assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live0000001`);
-  assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001000001`);
+  assert.equal(result.metas[0].id, `${VIDEO_PREFIX}${united.id}:live0000001`);
+  assert.equal(result.metas[1].id, `${VIDEO_PREFIX}${whyFiles.id}:up001000001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
   assert.equal(result.metas[0].poster, 'https://img.example/live.jpg');
   assert.equal(result.metas[1].poster, 'https://img.example/up.jpg');
@@ -73,7 +73,7 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.description, 'Mystery channel');
   assert.equal(result.meta.links.some(link => link.category === 'Playlists'), true);
   assert.equal(result.meta.videos.length, 1);
-  assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz78900001`);
+  assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}${whyFiles.id}:xyz78900001`);
   assert.equal(result.meta.videos[0].title, 'The Why Files episode');
   assert.deepEqual(result.meta.videos[0].streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
   const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}xyz78900001` });
@@ -161,7 +161,7 @@ test('valid YouTube IDs remain playable when live and channel lookups fail', asy
     getChannelData: async () => { throw new Error('YouTube API unavailable'); },
     getLiveUpcoming: async () => { throw new Error('YouTube API unavailable'); }
   });
-  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}abcdefghijk` });
+  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}${united.id}:abcdefghijk` });
   assert.deepEqual(stream.streams, [{ ytId: 'abcdefghijk', title: 'YouTube video', name: 'YouTube' }]);
   const meta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}abcdefghijk` });
   assert.equal(meta.meta.behaviorHints.defaultVideoId, 'abcdefghijk');
