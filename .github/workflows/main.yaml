@@ -25,8 +25,8 @@ jobs:
         run: |
           node - <<'NODE'
           const registry = require('./channel_registry.json');
-          if (!Array.isArray(registry.channels) || registry.channels.length !== 2) {
-            throw new Error('Expected exactly two configured channels');
+          if (!Array.isArray(registry.channels) || registry.channels.length !== 16) {
+            throw new Error('Expected exactly 16 configured channels');
           }
           const ids = registry.channels.map(channel => channel.id);
           if (new Set(ids).size !== ids.length) throw new Error('Duplicate channel IDs');
