@@ -12,7 +12,7 @@ async function fetchYouTubeFeeds() {
     try {
       console.log('API key:', apiKey);
       const searchRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlistitems?part=snippet&playlistid=${id}&key=${apiKey}`
+        `https://www.googleapis.com/youtube/v3/playlist?part=snippet&channelId=${id}&key=${apiKey}`
       );
 
       if (!searchRes.ok) {
