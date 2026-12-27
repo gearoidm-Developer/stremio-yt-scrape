@@ -33,9 +33,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       id: `${VIDEO_PREFIX}${video.id}`,
       type: 'movie',
       name: `${statusPrefix}${video.title}`,
-      poster: broadcast && thumbnailBaseUrl && video.thumbnail
-        ? `${thumbnailBaseUrl}/cdn-cgi/image/format=jpeg,width=1280,height=720,draw=((url='${thumbnailBaseUrl}/badge-${live ? 'live' : 'upcoming'}.svg',left=34,top=30,width=360,height=84))/${video.thumbnail}`
-        : video.thumbnail || undefined,
+      poster: video.thumbnail || undefined,
       posterShape: 'landscape',
       description: video.description || '',
       releaseInfo: statusInfo,
@@ -76,9 +74,9 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
           return [];
         })
       ]);
-      const activeIds = new Set(broadcasts.filter(video => video.status === 'LIVE NOW').map(video => video.id));
+      const broadcastIds = new Set(broadcasts.map(video => video.id));
       const uploads = channelFeeds.flatMap(data => data.videos || [])
-        .filter(video => dublinDateKey(video.publishedAt) === today && !activeIds.has(video.id))
+        .filter(video => dublinDateKey(video.publishedAt) === today && !broadcastIds.has(video.id))
         .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
       const unique = [...new Map(uploads.map(video => [video.id, video])).values()];
       return { metas: unique.map(video => videoMeta(video)) };
