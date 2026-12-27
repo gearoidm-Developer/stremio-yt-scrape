@@ -34,11 +34,12 @@ async function fetchYouTubeFeeds() {
       );
       if (!playlistRes.ok) {
         console.error(`Failed to fetch playlist items for ${id}: HTTP ${playlistRes.status}`);
+        const errorText = await playlistRes.text();
         continue;
       }
       const playlistData = await playlistRes.json();
       const items = playlistData.items || [];
-
+        console.log(JSOM.stringify(playlistData, null, 2));
       for (const item of items) {
         const snippet = item.snippet;
         const videoId = snippet?.resourceId?.videoId;
