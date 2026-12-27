@@ -42,7 +42,7 @@ test('registry contains the configured enabled channels', () => {
   assert.ok(channels.every(channel => channel.enabled && channel.browseEnabled && channel.monitorLive));
 });
 
-test('Live & Scheduled includes active streams and scheduled items within 48 hours only', async () => {
+test('Live & Scheduled includes active streams and scheduled items within 48 hours only, with original thumbnails', async () => {
   const handlers = makeHandlers();
   const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_live_upcoming' });
   assert.equal(result.metas.length, 2);
@@ -51,10 +51,8 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
-  assert.match(result.metas[0].poster, /^https:\/\/staging\.example\.workers\.dev\/cdn-cgi\/image\/format=jpeg/);
-  assert.match(result.metas[0].poster, /badge-live\.svg/);
-  assert.match(result.metas[1].poster, /badge-upcoming\.svg/);
-  assert.ok(result.metas[1].poster.endsWith('https://img.example/up.jpg'));
+  assert.equal(result.metas[0].poster, 'https://img.example/live.jpg');
+  assert.equal(result.metas[1].poster, 'https://img.example/up.jpg');
   assert.equal(handlers.counts().liveCalls, 1);
 });
 
@@ -95,7 +93,7 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
 });
 
 
-test("Today's Uploads aggregates only videos published on the Dublin calendar day, newest first", async () => {
+test("Today's Uploads aggregates only videos published on the Dublin calendar day, excludes all scheduled/live broadcasts, newest first", async () => {
   const today = new Date('2026-12-27T12:00:00.000Z');
   const handlers = createHandlers({
     channels,
@@ -105,6 +103,7 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
       if (channel.id === united.id) return { ...base, videos: [
         ...base.videos,
         { id: 'live001', title: 'Active stream replay placeholder', publishedAt: '2026-12-27T11:30:00.000Z' },
+        { id: 'up001', title: 'Scheduled premiere placeholder', publishedAt: '2026-12-27T11:45:00.000Z' },
         { id: 'today-later', title: 'Later today', publishedAt: '2026-12-27T11:00:00.000Z' },
         { id: 'today-early', title: 'Earlier today', publishedAt: '2026-12-27T08:00:00.000Z' }
       ]};
