@@ -54,7 +54,7 @@ async function fetchYouTubeFeeds() {
         }
       }
     } catch (err) {
-      console.error(`Error processing channel ${id}:`, err);
+      console.error(error.response.data);
     }
   }
 
