@@ -1,0 +1,17 @@
+{
+  "channels": [
+    {
+      "id": "UCMmVPVb0BwSIOWVeDwlPocQ",
+      "slug": "the-united-stand",
+      "name": "The United Stand",
+      "catalogId": "united_stand_latest",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": false,
+      "priority": 1,
+      "maxVideos": 10,
+      "poster": "https://yt3.googleusercontent.com/ytc/AIdro_k-placeholder=s900-c-k-c0x00ffffff-no-rj",
+      "background": "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=1600"
+    }
+  ]
+}
