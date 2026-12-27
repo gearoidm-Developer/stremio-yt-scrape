@@ -50,10 +50,11 @@ jobs:
           for (const resource of ['catalog', 'meta', 'stream']) {
             if (!m.resources.some(item => item === resource || item.name === resource)) throw new Error(`Missing resource: ${resource}`);
           }
-          if (m.catalogs.length !== 2) throw new Error('Expected exactly two catalogues');
+          if (m.catalogs.length !== 3) throw new Error('Expected exactly three catalogues');
           if (!m.catalogs.some(c => c.id === 'youtube_live_upcoming' && c.type === 'movie')) throw new Error('Live & Upcoming catalogue missing');
+          if (!m.catalogs.some(c => c.id === 'youtube_todays_uploads' && c.type === 'movie')) throw new Error('Today\'s Uploads catalogue missing');
           if (!m.catalogs.some(c => c.id === 'youtube_channels' && c.type === 'channel')) throw new Error('YouTube Channels catalogue missing');
-          console.log('Validated two-catalogue manifest:', m.catalogs.map(c => c.id).join(', '));
+          console.log('Validated three-catalogue manifest:', m.catalogs.map(c => c.id).join(', '));
           NODE
       - name: Stop add-on server
         if: always()
