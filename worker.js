@@ -78,7 +78,8 @@ export default {
     const id = decodeURIComponent(rawId);
     const extra = parseExtra(rawExtra);
     try {
-      const result = await addon.get({ resource, type, id, extra });
+      // stremio-addon-sdk 1.6.x expects positional arguments: get(resource, type, id, extra).
+      const result = await addon.get(resource, type, id, extra);
       return json(result);
     } catch (error) {
       console.error(`Add-on request failed: ${resource}/${type}/${id}`, error);
