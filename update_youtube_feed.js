@@ -16,7 +16,8 @@ async function fetchYouTubeFeeds() {
         `https://www.googleapis.com/youtube/v3/channels?id=${id}&part=contentDetails&key=${apiKey}`
       );
       if (!channelRes.ok) {
-        console.error(`Failed to fetch channel details for ${id}: HTTP ${channelRes.status}`);
+        console.error(`Failed to fetch channel details for ${id}: HTTP ${channelRes.status}`)
+        const errorText = awaitchannelRes.text():
         continue;
       }
       const channelData = await channelRes.json();
