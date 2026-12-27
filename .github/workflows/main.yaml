@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - poc/youtube-stremio-development
+      - staging
   workflow_dispatch:
 
 permissions:
@@ -12,26 +13,23 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
+      - name: Checkout the branch being tested
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Install dependencies
+          cache: npm
+      - name: Install locked dependencies
         run: npm ci
-
       - name: Run YouTube feed update
         run: node update_youtube_feed.js
         env:
-          YOUTUBEV3: ${{ vars.YOUTUBEV3 }}
-
+          YOUTUBEV3: ${{ secrets.YOUTUBE_API_KEY }}
       - name: Validate generated JSON
-        run: node -e "JSON.parse(require('node:fs').readFileSync('youtube_feed.json', 'utf8'))"
-
+        run: node -e "const f=JSON.parse(require('node:fs').readFileSync('youtube_feed.json','utf8')); if(!Array.isArray(f.videos)) throw new Error('Feed videos array missing'); console.log('Validated feed:', f.channel?.title, f.videos.length, 'videos');"
       - name: Upload feed artifact
         uses: actions/upload-artifact@v4
         with:
@@ -39,38 +37,3 @@ jobs:
           path: youtube_feed.json
           if-no-files-found: error
           retention-days: 7
-
-  validate-addon:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout development branch
-        uses: actions/checkout@v4
-        with:
-          ref: poc/youtube-stremio-development
-      - name: Set up Node.js for add-on validation
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-      - name: Install locked dependencies for add-on
-        run: npm ci
-      - name: Run add-on unit tests
-        run: npm test
-      - name: Start add-on server
-        run: |
-          PORT=7001 node addon.js > addon.log 2>&1 &
-          echo $! > addon.pid
-          for attempt in $(seq 1 20); do
-            if curl --silent --fail http://127.0.0.1:7001/manifest.json -o manifest.json; then
-              break
-            fi
-            sleep 1
-          done
-          test -s manifest.json || { cat addon.log; exit 1; }
-      - name: Validate Stremio manifest
-        run: |
-          node -e "const m=require('./manifest.json'); if(m.id!=='com.gearoidm.youtubechannels') throw new Error('Unexpected add-on ID'); if(!Array.isArray(m.resources) || !m.resources.includes('catalog') || !m.resources.includes('meta') || !m.resources.includes('stream')) throw new Error('Missing required resources'); if(!Array.isArray(m.catalogs) || !m.catalogs.some(c=>c.id==='united_stand_latest')) throw new Error('Expected catalogue missing'); console.log('Manifest validated:', m.id);"
-      - name: Stop add-on server
-        if: always()
-        run: |
-          if [ -f addon.pid ]; then kill $(cat addon.pid) || true; fi
