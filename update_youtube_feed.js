@@ -18,6 +18,8 @@ async function fetchYouTubeFeeds() {
       });
       const xml = await response.text();
       const result = await parser.parseStringPromise(xml);
+      
+      console.log('Parsed XML structure:', JSON.stringify(result, null, 2));
 
       if (result && result.feed && result.feed.entry) {
         const entries = Array.isArray(result.feed.entry) ? result.feed.entry : [result.feed.entry];
