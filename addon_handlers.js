@@ -69,8 +69,18 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
     if (args.type === 'movie' && args.id === 'youtube_todays_uploads') {
       const today = dublinDateKey(now());
       const [channelFeeds, broadcasts] = await Promise.all([
-        Promise.all(enabledChannels.map(channel => getChannelData(channel))),
-        getLiveUpcoming(channels)
+        Promise.all(enabledChannels.map(async channel => {
+          try {
+            return await getChannelData(channel);
+          } catch (error) {
+            console.warn(`Today's uploads unavailable for ${channel.name}: ${error.message}`);
+            return { videos: [] };
+          }
+        })),
+        getLiveUpcoming(channels).catch(error => {
+          console.warn(`Live status lookup unavailable while building today's uploads: ${error.message}`);
+          return [];
+        })
       ]);
       const activeIds = new Set(broadcasts.filter(video => video.status === 'LIVE NOW').map(video => video.id));
       const uploads = channelFeeds.flatMap(data => data.videos || [])
@@ -155,14 +165,24 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
     const videoId = args.id.slice(VIDEO_PREFIX.length);
     if (!videoId) return { streams: [] };
     let video = null;
-    for (const channel of enabledChannels) {
-      const data = await getChannelData(channel);
-      video = data.videos.find(item => item.id === videoId);
-      if (video) break;
-    }
-    if (!video) {
+    // Check the broadcast index first: this is the route used by Live / Scheduled.
+    try {
       const broadcasts = await getLiveUpcoming(channels);
-      video = broadcasts.find(item => item.id === videoId);
+      video = broadcasts.find(item => item.id === videoId) || null;
+    } catch (error) {
+      console.warn(`Broadcast lookup failed for ${videoId}: ${error.message}`);
+    }
+    // A channel feed failure must not prevent a video on another channel from resolving.
+    if (!video) {
+      for (const channel of enabledChannels) {
+        try {
+          const data = await getChannelData(channel);
+          video = (data.videos || []).find(item => item.id === videoId) || null;
+          if (video) break;
+        } catch (error) {
+          console.warn(`Video lookup failed for ${channel.name}: ${error.message}`);
+        }
+      }
     }
     if (!video) return { streams: [] };
     return { streams: [{ ytId: video.id, title: video.title, name: video.status === 'LIVE NOW' ? 'YouTube Live' : 'YouTube' }] };
