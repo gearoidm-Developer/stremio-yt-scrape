@@ -158,7 +158,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
             }))
           ],
           videos: data.videos.map(video => ({
-            id: videoResourceId(video),
+            id: `${LEGACY_VIDEO_PREFIX}${video.id}`,
             title: video.title,
             released: video.publishedAt || undefined,
             thumbnail: video.thumbnail || undefined,
