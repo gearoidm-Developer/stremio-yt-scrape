@@ -7,7 +7,8 @@ const channels = registry.channels || [];
 
 function buildInterface(env) {
   const youtube = createYouTubeClient(env.YOUTUBEV3, {
-    cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 3600000),\n    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 300000)\n  });
+    cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 3600000),
+    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 3600000)\n  });
   const addon = new addonBuilder({
     id: 'com.gearoidm.youtubechannels',
     version: '0.3.0',
@@ -76,7 +77,7 @@ export default {
     const id = decodeURIComponent(rawId);
     const extra = parseExtra(rawExtra);
     try {
-      const result = await addon.get(resource, type, id, extra);
+      const result = await addon.get({ resource, type, id, extra });
       return json(result);
     } catch (error) {
       console.error(`Add-on request failed: ${resource}/${type}/${id}`, error);
