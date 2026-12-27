@@ -41,6 +41,7 @@ async function fetchYouTubeFeeds() {
       }
     } catch (err) {
       console.error(err);
+      console.error(await searchRes.text());
     }
   }
 
