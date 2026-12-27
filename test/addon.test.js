@@ -20,7 +20,7 @@ const channelData = new Map([
 const broadcasts = [
   { id: 'live001', title: 'United Stand live now', status: 'LIVE NOW', channelId: united.id, channelTitle: united.name, thumbnail: 'https://img.example/live.jpg', url: 'https://youtube.com/watch?v=live001' },
   { id: 'up001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up001' },
-  { id: 'nextweek', title: 'Next week premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2027-01-05T19:00:00.000Z', thumbnail: 'https://img.example/next.jpg', url: 'https://youtube.com/watch?v=nextweek' }
+  { id: 'nextweek', title: 'Beyond 48 hours', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-31T19:00:00.000Z', thumbnail: 'https://img.example/next.jpg', url: 'https://youtube.com/watch?v=nextweek' }
 ];
 
 function makeHandlers() {
@@ -41,7 +41,7 @@ test('registry contains the configured enabled channels', () => {
   assert.ok(channels.every(channel => channel.enabled && channel.browseEnabled && channel.monitorLive));
 });
 
-test('Live & Upcoming is one cross-channel movie catalogue', async () => {
+test('Live & Scheduled includes active streams and scheduled items within 48 hours only', async () => {
   const handlers = makeHandlers();
   const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_live_upcoming' });
   assert.equal(result.metas.length, 2);
@@ -116,6 +116,22 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
     `${VIDEO_PREFIX}today-why`,
     `${VIDEO_PREFIX}today-early`
   ]);
+});
+
+test('Today's Uploads remains available when an individual channel feed fails', async () => {
+  const handlers = createHandlers({
+    channels,
+    now: () => new Date('2026-12-27T12:00:00.000Z'),
+    getChannelData: async channel => {
+      if (channel.id === united.id) throw new Error('simulated channel API failure');
+      return { channel: { id: channel.id, title: channel.name }, videos: [
+        { id: 'surviving-upload', title: 'Available upload', publishedAt: '2026-12-27T10:00:00.000Z' }
+      ], playlists: [] };
+    },
+    getLiveUpcoming: async () => []
+  });
+  const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_todays_uploads' });
+  assert.ok(result.metas.some(meta => meta.id === `${VIDEO_PREFIX}surviving-upload`));
 });
 
 test('unknown catalogues, channels and malformed IDs safely return empty results', async () => {
