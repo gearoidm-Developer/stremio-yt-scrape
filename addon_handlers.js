@@ -31,17 +31,19 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming }) {
       return { metas: broadcasts.map(video => videoMeta(video, { broadcast: true })) };
     }
     if (args.type === 'channel' && args.id === 'youtube_channels') {
-      return {
-        metas: enabledChannels.map(channel => ({
+      const metas = await Promise.all(enabledChannels.map(async channel => {
+        const data = await getChannelData(channel);
+        return {
           id: `${CHANNEL_PREFIX}${channel.slug}`,
           type: 'channel',
-          name: channel.name,
-          poster: channel.poster,
+          name: data.channel.title,
+          poster: data.channel.thumbnail || channel.poster,
           posterShape: 'square',
-          background: channel.background,
-          description: channel.description || `Browse ${channel.name} videos and playlists.`
-        }))
-      };
+          background: channel.background || data.channel.thumbnail || undefined,
+          description: data.channel.description || `Browse ${channel.name} videos and playlists.`
+        };
+      }));
+      return { metas };
     }
     return { metas: [] };
   }
