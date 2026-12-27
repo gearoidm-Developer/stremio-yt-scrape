@@ -163,6 +163,7 @@ test('live monitor batches channel discovery and limits candidates to 20 per cha
   const { createYouTubeClient } = require('../youtube');
   const originalFetch = global.fetch;
   const calls = [];
+  let playlistBatch = 0;
   global.fetch = async url => {
     const parsed = new URL(url);
     const resource = parsed.pathname.split('/').pop();
@@ -175,9 +176,9 @@ test('live monitor batches channel discovery and limits candidates to 20 per cha
         contentDetails: { relatedPlaylists: { uploads: `uploads-${channel.id}` } }
       }));
     } else if (resource === 'playlistItems') {
-      const suffix = parsed.searchParams.get('playlistId').slice(-2);
+      const suffix = ++playlistBatch;
       items = Array.from({ length: 20 }, (_, index) => {
-        const numeric = String(Number(suffix) * 20 + index).padStart(8, '0');
+        const numeric = String(suffix * 20 + index).padStart(8, '0');
         const videoId = `vid${numeric}`;
         return {
           contentDetails: { videoId, videoPublishedAt: '2026-12-27T10:00:00Z' },
