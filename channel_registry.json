@@ -21,6 +21,146 @@
       "priority": 2,
       "maxVideos": 20,
       "background": "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1600"
+    },
+    {
+      "id": "UCNvzD7Z-g64bPXxGzaQaa4g",
+      "slug": "gameranx",
+      "name": "Gameranx",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 3,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCFxG3MxHC1ogUglvJeMHmVQ",
+      "slug": "overlap-daily",
+      "name": "Overlap Daily",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 4,
+      "maxVideos": 20
+    },
+    {
+      "id": "UC6yW44UGJJBvYTlfC7CRg2Q",
+      "slug": "manchester-united",
+      "name": "Manchester United",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 5,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCQeRaTukNYft1_6AZPACnog",
+      "slug": "asmongold-tv",
+      "name": "Asmongold TV",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 6,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCMwJJL5FJFuTRT55ksbQ4GQ",
+      "slug": "asmongold-clips",
+      "name": "Asmongold Clips",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 7,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCjXIw1GlwaY1IzpW_jN9iCQ",
+      "slug": "the-overlap",
+      "name": "The Overlap",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 8,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCGq-a57w-aPwyi3pW7XLiHw",
+      "slug": "the-diary-of-a-ceo",
+      "name": "The Diary of a CEO",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 9,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCs95gwav7frv5HTVqAGa7uQ",
+      "slug": "tyrone-magnus",
+      "name": "Tyrone Magnus",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 10,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCA6oXQTT_mtCj32dZDdoL6w",
+      "slug": "basic-logic",
+      "name": "Basic Logic",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 11,
+      "maxVideos": 20
+    },
+    {
+      "id": "UC_8fyOXzrZjcnUBFbhbms7Q",
+      "slug": "camp-gagnon",
+      "name": "Camp Gagnon",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 12,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCtPrkXdtCM5DACLufB9jbsA",
+      "slug": "mrballen",
+      "name": "MrBallen",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 13,
+      "maxVideos": 20
+    },
+    {
+      "id": "UC6Mjg5R5QOJYjrio1JmP8Fg",
+      "slug": "oompaville",
+      "name": "Oompaville",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 14,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCzQUP1qoWDoEbmsQxvdjxgQ",
+      "slug": "powerfuljre",
+      "name": "PowerfulJRE",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 15,
+      "maxVideos": 20
+    },
+    {
+      "id": "UCOgaIuQYGr6ow_jbote4BKA",
+      "slug": "maximilian-dood",
+      "name": "Maximilian Dood",
+      "enabled": true,
+      "browseEnabled": true,
+      "monitorLive": true,
+      "priority": 16,
+      "maxVideos": 20
     }
   ]
 }
