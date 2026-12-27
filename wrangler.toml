@@ -10,7 +10,7 @@ head_sampling_rate = 1
 
 [vars]
 ENVIRONMENT = "staging"
-YOUTUBE_CACHE_TTL_MS = "300000"
+YOUTUBE_CACHE_TTL_MS = "1800000"
 YOUTUBE_LIVE_CACHE_TTL_MS = "60000"
 
 [env.production]
