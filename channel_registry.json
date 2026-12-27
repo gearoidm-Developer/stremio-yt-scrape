@@ -8,7 +8,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 1,
-      "maxVideos": 20,
+      "maxVideos": 50,
       "background": "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=1600"
     },
     {
@@ -19,7 +19,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 2,
-      "maxVideos": 20,
+      "maxVideos": 50,
       "background": "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1600"
     },
     {
@@ -30,7 +30,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 3,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCFxG3MxHC1ogUglvJeMHmVQ",
@@ -40,7 +40,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 4,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UC6yW44UGJJBvYTlfC7CRg2Q",
@@ -50,7 +50,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 5,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCQeRaTukNYft1_6AZPACnog",
@@ -60,7 +60,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 6,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCMwJJL5FJFuTRT55ksbQ4GQ",
@@ -70,7 +70,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 7,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCjXIw1GlwaY1IzpW_jN9iCQ",
@@ -80,7 +80,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 8,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCGq-a57w-aPwyi3pW7XLiHw",
@@ -90,7 +90,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 9,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCs95gwav7frv5HTVqAGa7uQ",
@@ -100,7 +100,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 10,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCA6oXQTT_mtCj32dZDdoL6w",
@@ -110,7 +110,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 11,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UC_8fyOXzrZjcnUBFbhbms7Q",
@@ -120,7 +120,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 12,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCtPrkXdtCM5DACLufB9jbsA",
@@ -130,7 +130,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 13,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UC6Mjg5R5QOJYjrio1JmP8Fg",
@@ -140,7 +140,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 14,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCzQUP1qoWDoEbmsQxvdjxgQ",
@@ -150,7 +150,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 15,
-      "maxVideos": 20
+      "maxVideos": 50
     },
     {
       "id": "UCOgaIuQYGr6ow_jbote4BKA",
@@ -160,7 +160,7 @@
       "browseEnabled": true,
       "monitorLive": true,
       "priority": 16,
-      "maxVideos": 20
+      "maxVideos": 50
     }
   ]
 }
