@@ -149,16 +149,30 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
       const videoId = args.id.slice(VIDEO_PREFIX.length);
       if (!videoId) return { meta: null };
       for (const channel of enabledChannels) {
-        const data = await getChannelData(channel);
-        const video = data.videos.find(item => item.id === videoId);
-        if (video) {
-          return { meta: { ...videoMeta(video), background: video.thumbnail || undefined, website: video.url, behaviorHints: { defaultVideoId: videoId } } };
+        try {
+          const data = await getChannelData(channel);
+          const video = (data.videos || []).find(item => item.id === videoId);
+          if (video) {
+            return { meta: { ...videoMeta(video), background: video.thumbnail || undefined, website: video.url, behaviorHints: { defaultVideoId: videoId } } };
+          }
+        } catch (error) {
+          console.warn(`Video metadata lookup failed for ${channel.name}: ${error.message}`);
         }
       }
-      const broadcasts = await getLiveUpcoming(channels);
-      const broadcast = broadcasts.find(item => item.id === videoId);
-      if (!broadcast) return { meta: null };
-      return { meta: { ...videoMeta(broadcast, { broadcast: true }), background: broadcast.thumbnail || undefined, website: broadcast.url, behaviorHints: { defaultVideoId: videoId } } };
+      try {
+        const broadcasts = await getLiveUpcoming(channels);
+        const broadcast = broadcasts.find(item => item.id === videoId);
+        if (broadcast) {
+          return { meta: { ...videoMeta(broadcast, { broadcast: true }), background: broadcast.thumbnail || undefined, website: broadcast.url, behaviorHints: { defaultVideoId: videoId } } };
+        }
+      } catch (error) {
+        console.warn(`Broadcast metadata lookup failed for ${videoId}: ${error.message}`);
+      }
+      // Preserve the playable YouTube identifier even if metadata APIs temporarily fail.
+      if (/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        return { meta: { id: args.id, type: 'movie', name: 'YouTube video', posterShape: 'landscape', behaviorHints: { defaultVideoId: videoId } } };
+      }
+      return { meta: null };
     }
     return { meta: null };
   }
@@ -187,7 +201,14 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
         }
       }
     }
-    if (!video) return { streams: [] };
+    if (!video) {
+      // The stream endpoint only needs the canonical YouTube ID. Do not make playback
+      // depend on a successful feed/live-index refresh after Stremio has the item.
+      if (/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        return { streams: [{ ytId: videoId, title: 'YouTube video', name: 'YouTube' }] };
+      }
+      return { streams: [] };
+    }
     return { streams: [{ ytId: video.id, title: video.title, name: video.status === 'LIVE NOW' ? 'YouTube Live' : 'YouTube' }] };
   }
 
