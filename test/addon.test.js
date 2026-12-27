@@ -65,6 +65,8 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.links.some(link => link.category === 'Playlists'), true);
   assert.equal(result.meta.videos.length, 1);
   assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz789`);
+  const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}xyz789` });
+  assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz789', title: 'The Why Files episode', name: 'YouTube' }]);
 });
 
 test('recent uploads from both channels resolve to the correct playable video', async () => {
