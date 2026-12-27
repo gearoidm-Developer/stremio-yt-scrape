@@ -1,52 +1,56 @@
 const fs = require('fs');
-const xml2js = require('xml2js');
 
-const channelIds = [
-  'UCMmVpVB0BMSlOWvwEDWLPoCQ' // Replace with your target channel IDs
-];
+const channelIds =
+  [
+    'UCMmVpVBOBMS10WvwEDwLPoCQ', // Replace with your target channel IDs
+  ];
 
 async function fetchYouTubeFeeds() {
   const metas = [];
-  const parser = new xml2js.Parser({ explicitArray: false });
+  const apiKey = process.env.YOUTUBE_V3;
 
   for (const id of channelIds) {
     try {
-      const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; GitHubActions/2.0; +https://github.com/actions)'
-        }
-      });
+      // 1. Get uploads playlist ID for the channel
+      const channelRes = await fetch(
+        `https://www.googleapis.com/youtube/v3/channels?id=${id}&part=contentDetails&key=${apiKey}`
+      );
+      if (!channelRes.ok) {
+        console.error(`Failed to fetch channel details for ${id}: HTTP ${channelRes.status}`);
+        continue;
+      }
+      const channelData = await channelRes.json();
+      const uploadsPlaylistId = channelData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
 
-      if (!response.ok) {
-        console.error(`Failed to fetch channel ${id}: HTTP ${response.status} - ${response.statusText}`);
-        const errorText = await response.text();
-        console.error('Response body:', errorText.substring(0, 500));
+      if (!uploadsPlaylistId) {
+        console.error(`No uploads playlist found for channel ${id}`);
         continue;
       }
 
-      const xml = await response.text();
-      console.log('--- Raw XML Start ---');
-      console.log(xml.substring(0, 1000));
-      console.log('--- Raw XML End ---');
+      // 2. Fetch recent videos from the uploads playlist
+      const playlistRes = await fetch(
+        `https://www.googleapis.com/youtube/v3/playlistItems?playlistId=${uploadsPlaylistId}&part=snippet&maxResults=10&key=${apiKey}`
+      );
+      if (!playlistRes.ok) {
+        console.error(`Failed to fetch playlist items for ${id}: HTTP ${playlistRes.status}`);
+        continue;
+      }
+      const playlistData = await playlistRes.json();
+      const items = playlistData.items || [];
 
-      const result = await parser.parseStringPromise(xml);
+      for (const item of items) {
+        const snippet = item.snippet;
+        const videoId = snippet?.resourceId?.videoId;
+        const videoTitle = snippet?.title;
 
-      if (result && result.feed && result.feed.entry) {
-        const entries = Array.isArray(result.feed.entry) ? result.feed.entry : [result.feed.entry];
-
-        for (const entry of entries) {
-          const videoTitle = entry.title;
-          const videoId = entry['yt:videoId'] || (entry.id && entry.id.replace('yt:video:', ''));
-
-          if (videoTitle && videoId) {
-            metas.push({
-              id: `yt_${videoId}`,
-              name: videoTitle,
-              type: 'other',
-              poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-              posterShape: 'landscape'
-            });
-          }
+        if (videoTitle && videoId) {
+          metas.push({
+            id: `yt_${videoId}`,
+            name: videoTitle,
+            type: 'other',
+            poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            posterShape: 'landscape',
+          });
         }
       }
     } catch (err) {
@@ -54,8 +58,8 @@ async function fetchYouTubeFeeds() {
     }
   }
 
-  const output = JSON.stringify(metas, null, 2);
-  fs.writeFileSync('youtube_feed.json', output);
+  fs.writeFileSync('youtube_feed.json', JSON.stringify(metas, null, 2));
+  console.log('Successfully updated youtube_feed.json');
 }
 
 fetchYouTubeFeeds();
