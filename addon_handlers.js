@@ -33,7 +33,9 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       id: `${VIDEO_PREFIX}${video.id}`,
       type: 'movie',
       name: `${statusPrefix}${video.title}`,
-      poster: video.thumbnail || undefined,
+      poster: broadcast && thumbnailBaseUrl && video.thumbnail
+        ? `${thumbnailBaseUrl}/cdn-cgi/image/format=jpeg,width=1280,height=720,draw=((url='${thumbnailBaseUrl}/badge-${live ? 'live' : 'upcoming'}.svg',left=34,top=30,width=360,height=84))/${video.thumbnail}`
+        : video.thumbnail || undefined,
       posterShape: 'landscape',
       description: video.description || '',
       releaseInfo: statusInfo,
