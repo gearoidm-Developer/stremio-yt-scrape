@@ -12,6 +12,7 @@ async function fetchYouTubeFeeds() {
   for (const id of channelIds) {
     try {
       // 1. Get uploads playlist ID for the channel
+          console.log('API key:', apiKey);
       const channelRes = await fetch(
         `https://www.googleapis.com/youtube/v3/channels?id=${id}&part=contentDetails&key=${apiKey}`
       );
