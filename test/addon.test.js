@@ -28,6 +28,7 @@ function makeHandlers() {
   let liveCalls = 0;
   const handlers = createHandlers({
     channels,
+    thumbnailBaseUrl: 'https://staging.example.workers.dev',
     getChannelData: async channel => { feedCalls += 1; return channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name, description: channel.name, url: 'https://youtube.com/channel/' + channel.id }, videos: [], playlists: [] }; },
     getLiveUpcoming: async () => { liveCalls += 1; return broadcasts; },
     now: () => new Date('2026-12-28T12:00:00.000Z')
@@ -50,6 +51,8 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
+  assert.match(result.metas[0].poster, /^https:\/\/staging\.example\.workers\.dev\/thumbnail\.svg\?/);
+  assert.match(result.metas[1].poster, /status=UPCOMING/);
   assert.equal(handlers.counts().liveCalls, 1);
 });
 
