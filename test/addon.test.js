@@ -81,7 +81,7 @@ test('recent uploads from both channels resolve to the correct playable video', 
 test('live and upcoming items resolve metadata and stream identifiers', async () => {
   const handlers = makeHandlers();
   const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live001` });
-  assert.equal(liveMeta.meta.name, 'United Stand live now');
+  assert.equal(liveMeta.meta.name, '🔴 LIVE · United Stand live now');
   const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001` });
   assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001', title: 'Why Files premiere', name: 'YouTube' }]);
 });
