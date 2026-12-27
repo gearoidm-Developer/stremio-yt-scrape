@@ -84,7 +84,7 @@ test('recent uploads from both channels resolve to the correct playable video', 
   const handlers = makeHandlers();
   const result = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}${whyFiles.id}:xyz78900001` });
   assert.equal(result.meta.name, 'The Why Files episode');
-  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}xyz78900001` });
+  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}${whyFiles.id}:xyz78900001` });
   assert.deepEqual(stream.streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
 });
 
