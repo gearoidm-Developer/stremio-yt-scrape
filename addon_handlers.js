@@ -194,4 +194,4 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
   return { catalogHandler, metaHandler, streamHandler };
 }
 
-module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey, dublinWeekRange };
+module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey };
