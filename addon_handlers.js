@@ -60,20 +60,20 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
     }
     if (args.type === 'movie' && args.id === 'youtube_todays_uploads') {
       const today = dublinDateKey(now());
-      const [channelFeeds, broadcasts] = await Promise.all([
-        Promise.all(enabledChannels.map(async channel => {
-          try {
-            return await getChannelData(channel, { includePlaylists: false });
-          } catch (error) {
-            console.warn(`Today's uploads unavailable for ${channel.name}: ${error.message}`);
-            return { videos: [] };
-          }
-        })),
-        getLiveUpcoming(channels).catch(error => {
-          console.warn(`Live status lookup unavailable while building today's uploads: ${error.message}`);
-          return [];
-        })
-      ]);
+      // Refresh live status first. Its batched channels.list call also primes
+      // channel metadata, avoiding a second channels.list call per channel below.
+      const broadcasts = await getLiveUpcoming(channels).catch(error => {
+        console.warn(`Live status lookup unavailable while building today's uploads: ${error.message}`);
+        return [];
+      });
+      const channelFeeds = await Promise.all(enabledChannels.map(async channel => {
+        try {
+          return await getChannelData(channel, { includePlaylists: false });
+        } catch (error) {
+          console.warn(`Today's uploads unavailable for ${channel.name}: ${error.message}`);
+          return { videos: [] };
+        }
+      }));
       const broadcastIds = new Set(broadcasts.map(video => video.id));
       const uploads = channelFeeds.flatMap(data => data.videos || [])
         .filter(video => dublinDateKey(video.publishedAt) === today && !broadcastIds.has(video.id))
