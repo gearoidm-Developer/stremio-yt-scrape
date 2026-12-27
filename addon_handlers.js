@@ -63,7 +63,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       const [channelFeeds, broadcasts] = await Promise.all([
         Promise.all(enabledChannels.map(async channel => {
           try {
-            return await getChannelData(channel);
+            return await getChannelData(channel, { includePlaylists: false });
           } catch (error) {
             console.warn(`Today's uploads unavailable for ${channel.name}: ${error.message}`);
             return { videos: [] };
@@ -85,7 +85,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       const metas = await Promise.all(enabledChannels.map(async channel => {
         let data = null;
         try {
-          data = await getChannelData(channel);
+          data = await getChannelData(channel, { includePlaylists: false });
         } catch (error) {
           console.warn(`Channel metadata unavailable for ${channel.name}: ${error.message}`);
         }
@@ -150,7 +150,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       if (!videoId) return { meta: null };
       for (const channel of enabledChannels) {
         try {
-          const data = await getChannelData(channel);
+          const data = await getChannelData(channel, { includePlaylists: false });
           const video = (data.videos || []).find(item => item.id === videoId);
           if (video) {
             return { meta: { ...videoMeta(video), background: video.thumbnail || undefined, website: video.url, behaviorHints: { defaultVideoId: videoId } } };
@@ -181,35 +181,12 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
     if (!['movie', 'channel'].includes(args.type) || typeof args.id !== 'string' || !args.id.startsWith(VIDEO_PREFIX)) return { streams: [] };
     const videoId = args.id.slice(VIDEO_PREFIX.length);
     if (!videoId) return { streams: [] };
-    let video = null;
-    // Check the broadcast index first: this is the route used by Live / Scheduled.
-    try {
-      const broadcasts = await getLiveUpcoming(channels);
-      video = broadcasts.find(item => item.id === videoId) || null;
-    } catch (error) {
-      console.warn(`Broadcast lookup failed for ${videoId}: ${error.message}`);
-    }
-    // A channel feed failure must not prevent a video on another channel from resolving.
-    if (!video) {
-      for (const channel of enabledChannels) {
-        try {
-          const data = await getChannelData(channel);
-          video = (data.videos || []).find(item => item.id === videoId) || null;
-          if (video) break;
-        } catch (error) {
-          console.warn(`Video lookup failed for ${channel.name}: ${error.message}`);
-        }
-      }
-    }
-    if (!video) {
-      // The stream endpoint only needs the canonical YouTube ID. Do not make playback
-      // depend on a successful feed/live-index refresh after Stremio has the item.
-      if (/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
-        return { streams: [{ ytId: videoId, title: 'YouTube video', name: 'YouTube' }] };
-      }
-      return { streams: [] };
-    }
-    return { streams: [{ ytId: video.id, title: video.title, name: video.status === 'LIVE NOW' ? 'YouTube Live' : 'YouTube' }] };
+    // Stremio's YouTube resolver only needs the canonical 11-character video ID.
+    // Avoid re-querying every channel and the live index during playback: the catalog
+    // and metadata handlers already provide the display title, while these lookups can
+    // exhaust Cloudflare's per-invocation subrequest budget and block playback.
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return { streams: [] };
+    return { streams: [{ ytId: videoId, title: 'YouTube video', name: 'YouTube' }] };
   }
 
   return { catalogHandler, metaHandler, streamHandler };
