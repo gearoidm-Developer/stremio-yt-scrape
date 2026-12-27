@@ -2,7 +2,7 @@ const API_BASE = 'https://www.googleapis.com/youtube/v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const LIVE_CACHE_TTL_MS = 60 * 1000;
 
-function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS, liveFeedCacheTtlMs = LIVE_CACHE_TTL_MS } = {}) {
+function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS, liveFeedCacheTtlMs = liveCacheTtlMs } = {}) {
   const channelCache = new Map();
   const liveFeedCache = new Map();
   const liveCache = { value: null, cachedAt: 0, inFlight: null };
