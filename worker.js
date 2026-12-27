@@ -8,7 +8,7 @@ const channels = registry.channels || [];
 function buildInterface(env, origin) {
   const youtube = createYouTubeClient(env.YOUTUBEV3, {
     cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 1800000),
-    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 3600000)
+    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 60000)
   });
   const addon = new addonBuilder({
     id: 'com.gearoidm.youtubechannels',
