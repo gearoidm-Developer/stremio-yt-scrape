@@ -2,7 +2,7 @@ const API_BASE = 'https://www.googleapis.com/youtube/v3';
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const LIVE_CACHE_TTL_MS = 60 * 60 * 1000;
 
-function createYouTubeClient(apiKey) {
+function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS } = {}) {
   const channelCache = new Map();
   const liveCache = { value: null, cachedAt: 0, inFlight: null };
 
@@ -91,7 +91,7 @@ function createYouTubeClient(apiKey) {
 
   async function getChannelData(channel, { forceRefresh = false } = {}) {
     const cached = channelCache.get(channel.id);
-    if (!forceRefresh && cached?.value && Date.now() - cached.cachedAt < CACHE_TTL_MS) return cached.value;
+    if (!forceRefresh && cached?.value && Date.now() - cached.cachedAt < cacheTtlMs) return cached.value;
     if (cached?.inFlight) return cached.inFlight;
 
     const entry = cached || { value: null, cachedAt: 0, inFlight: null };
@@ -156,7 +156,7 @@ function createYouTubeClient(apiKey) {
   }
 
   async function getLiveUpcoming(channels, { forceRefresh = false } = {}) {
-    if (!forceRefresh && liveCache.value && Date.now() - liveCache.cachedAt < LIVE_CACHE_TTL_MS) return liveCache.value;
+    if (!forceRefresh && liveCache.value && Date.now() - liveCache.cachedAt < liveCacheTtlMs) return liveCache.value;
     if (liveCache.inFlight) return liveCache.inFlight;
     liveCache.inFlight = (async () => {
       try {
