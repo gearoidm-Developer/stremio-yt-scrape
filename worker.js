@@ -65,6 +65,22 @@ export default {
         'access-control-allow-headers': 'content-type'
       }});
     }
+    if (url.pathname === '/badge-live.svg' || url.pathname === '/badge-upcoming.svg') {
+      const live = url.pathname.endsWith('live.svg');
+      const colour = live ? '#ef3340' : '#f2b632';
+      const label = live ? 'LIVE' : 'UPCOMING';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="84" viewBox="0 0 360 84">
+        <rect x="2" y="2" width="356" height="80" rx="40" fill="#101216" fill-opacity="0.90" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+        <circle cx="44" cy="42" r="13" fill="${colour}"/>
+        ${live ? '<circle cx="44" cy="42" r="21" fill="none" stroke="#ef3340" stroke-opacity="0.50" stroke-width="4"/>' : ''}
+        <text x="76" y="53" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" letter-spacing="2">${label}</text>
+      </svg>`;
+      return new Response(svg, { headers: {
+        'content-type': 'image/svg+xml; charset=utf-8',
+        'cache-control': 'public, max-age=86400',
+        'access-control-allow-origin': '*'
+      }});
+    }
     if (url.pathname === '/health') {
       return json({ ok: true, service: 'stremio-youtube-addon', environment: env.ENVIRONMENT || 'unknown' });
     }
