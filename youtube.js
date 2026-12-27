@@ -1,189 +1,183 @@
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
-const CACHE_TTL_MS = Number(process.env.YOUTUBE_CACHE_TTL_MS || 60 * 60 * 1000);
-const LIVE_CACHE_TTL_MS = Number(process.env.YOUTUBE_LIVE_CACHE_TTL_MS || 60 * 60 * 1000);
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const LIVE_CACHE_TTL_MS = 60 * 60 * 1000;
 
-const channelCache = new Map();
-const liveCache = { value: null, cachedAt: 0, inFlight: null };
+function createYouTubeClient(apiKey) {
+  const channelCache = new Map();
+  const liveCache = { value: null, cachedAt: 0, inFlight: null };
 
-async function youtubeGet(resource, params, apiKey = process.env.YOUTUBEV3) {
-  if (!apiKey) throw new Error('Missing YOUTUBEV3 environment variable.');
-  const url = new URL(`${API_BASE}/${resource}`);
-  for (const [key, value] of Object.entries({ ...params, key: apiKey })) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
-  }
-  const response = await fetch(url);
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(`YouTube API ${resource} request failed (${response.status}): ${payload?.error?.message || response.statusText}`);
-  }
-  return payload;
-}
-
-function thumbnailFrom(thumbnails = {}) {
-  return thumbnails.maxres?.url || thumbnails.standard?.url || thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || null;
-}
-
-async function fetchChannelData(channel) {
-  const channelResponse = await youtubeGet('channels', {
-    part: 'snippet,contentDetails,statistics',
-    id: channel.id,
-    maxResults: 1
-  });
-  const item = channelResponse.items?.[0];
-  if (!item) throw new Error(`YouTube returned no channel for ID ${channel.id}.`);
-
-  const uploadsPlaylistId = item.contentDetails?.relatedPlaylists?.uploads;
-  const [uploadsResponse, playlistsResponse] = await Promise.all([
-    uploadsPlaylistId ? youtubeGet('playlistItems', {
-      part: 'snippet,contentDetails',
-      playlistId: uploadsPlaylistId,
-      maxResults: channel.maxVideos || 20
-    }) : Promise.resolve({ items: [] }),
-    youtubeGet('playlists', {
-      part: 'snippet,contentDetails',
-      channelId: channel.id,
-      maxResults: 50
-    })
-  ]);
-
-  const videos = (uploadsResponse.items || []).map(entry => {
-    const videoId = entry.contentDetails?.videoId || entry.snippet?.resourceId?.videoId;
-    if (!videoId) return null;
-    return {
-      id: videoId,
-      title: entry.snippet?.title || 'Untitled video',
-      description: entry.snippet?.description || '',
-      publishedAt: entry.contentDetails?.videoPublishedAt || entry.snippet?.publishedAt || null,
-      thumbnail: thumbnailFrom(entry.snippet?.thumbnails),
-      url: `https://www.youtube.com/watch?v=${videoId}`,
-      channelId: item.id,
-      channelTitle: item.snippet?.title || channel.name
-    };
-  }).filter(Boolean);
-
-  const playlists = (playlistsResponse.items || []).map(playlist => ({
-    id: playlist.id,
-    title: playlist.snippet?.title || 'Untitled playlist',
-    description: playlist.snippet?.description || '',
-    thumbnail: thumbnailFrom(playlist.snippet?.thumbnails),
-    itemCount: playlist.contentDetails?.itemCount || 0,
-    url: `https://www.youtube.com/playlist?list=${playlist.id}`
-  }));
-
-  return {
-    channel: {
-      id: item.id,
-      title: item.snippet?.title || channel.name,
-      description: item.snippet?.description || '',
-      customUrl: item.snippet?.customUrl || null,
-      thumbnail: thumbnailFrom(item.snippet?.thumbnails),
-      uploadsPlaylistId,
-      subscriberCount: item.statistics?.subscriberCount || null,
-      videoCount: item.statistics?.videoCount || null,
-      url: `https://www.youtube.com/channel/${item.id}`
-    },
-    videos,
-    playlists,
-    fetchedAt: new Date().toISOString()
-  };
-}
-
-async function getChannelData(channel, { forceRefresh = false } = {}) {
-  const cached = channelCache.get(channel.id);
-  if (!forceRefresh && cached?.value && Date.now() - cached.cachedAt < CACHE_TTL_MS) return cached.value;
-  if (cached?.inFlight) return cached.inFlight;
-
-  const entry = cached || { value: null, cachedAt: 0, inFlight: null };
-  entry.inFlight = (async () => {
-    try {
-      const fresh = await fetchChannelData(channel);
-      entry.value = fresh;
-      entry.cachedAt = Date.now();
-      return fresh;
-    } catch (error) {
-      if (entry.value) {
-        console.warn(`Using cached channel data for ${channel.name}: ${error.message}`);
-        return entry.value;
-      }
-      throw error;
-    } finally {
-      entry.inFlight = null;
+  async function youtubeGet(resource, params) {
+    if (!apiKey) throw new Error('Missing YOUTUBEV3 environment variable.');
+    const url = new URL(`${API_BASE}/${resource}`);
+    for (const [key, value] of Object.entries({ ...params, key: apiKey })) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
     }
-  })();
-  channelCache.set(channel.id, entry);
-  return entry.inFlight;
-}
+    const response = await fetch(url);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(`YouTube API ${resource} request failed (${response.status}): ${payload?.error?.message || response.statusText}`);
+    }
+    return payload;
+  }
 
-async function fetchLiveUpcoming(channels) {
-  const results = await Promise.all(channels.filter(channel => channel.enabled && channel.monitorLive).map(async channel => {
-    // One search request per channel returns public live and scheduled video results.
-    const search = await youtubeGet('search', {
-      part: 'snippet',
-      channelId: channel.id,
-      type: 'video',
-      order: 'date',
-      maxResults: 50
+  function thumbnailFrom(thumbnails = {}) {
+    return thumbnails.maxres?.url || thumbnails.standard?.url || thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || null;
+  }
+
+  async function fetchChannelData(channel) {
+    const channelResponse = await youtubeGet('channels', {
+      part: 'snippet,contentDetails,statistics',
+      id: channel.id,
+      maxResults: 1
     });
-    const ids = (search.items || []).map(result => result.id?.videoId).filter(Boolean);
-    if (!ids.length) return [];
-    const details = await youtubeGet('videos', {
-      part: 'snippet,liveStreamingDetails',
-      id: ids.join(','),
-      maxResults: 50
-    });
-    return (details.items || []).filter(video => {
-      const status = video.snippet?.liveBroadcastContent;
-      return status === 'live' || status === 'upcoming' || Boolean(video.liveStreamingDetails?.scheduledStartTime && !video.liveStreamingDetails?.actualEndTime);
-    }).map(video => {
-      const live = video.snippet?.liveBroadcastContent === 'live' || Boolean(video.liveStreamingDetails?.actualStartTime && !video.liveStreamingDetails?.actualEndTime);
-      return {
-        id: video.id,
-        title: video.snippet?.title || 'Untitled broadcast',
-        description: video.snippet?.description || '',
-        thumbnail: thumbnailFrom(video.snippet?.thumbnails),
+    const item = channelResponse.items?.[0];
+    if (!item) throw new Error(`YouTube returned no channel for ID ${channel.id}.`);
+
+    const uploadsPlaylistId = item.contentDetails?.relatedPlaylists?.uploads;
+    const [uploadsResponse, playlistsResponse] = await Promise.all([
+      uploadsPlaylistId ? youtubeGet('playlistItems', {
+        part: 'snippet,contentDetails',
+        playlistId: uploadsPlaylistId,
+        maxResults: channel.maxVideos || 20
+      }) : Promise.resolve({ items: [] }),
+      youtubeGet('playlists', {
+        part: 'snippet,contentDetails',
         channelId: channel.id,
-        channelTitle: video.snippet?.channelTitle || channel.name,
-        publishedAt: video.snippet?.publishedAt || null,
-        scheduledStartTime: video.liveStreamingDetails?.scheduledStartTime || null,
-        actualStartTime: video.liveStreamingDetails?.actualStartTime || null,
-        status: live ? 'LIVE NOW' : 'UPCOMING',
-        url: `https://www.youtube.com/watch?v=${video.id}`
+        maxResults: 50
+      })
+    ]);
+
+    const videos = (uploadsResponse.items || []).map(entry => {
+      const videoId = entry.contentDetails?.videoId || entry.snippet?.resourceId?.videoId;
+      if (!videoId) return null;
+      return {
+        id: videoId,
+        title: entry.snippet?.title || 'Untitled video',
+        description: entry.snippet?.description || '',
+        publishedAt: entry.contentDetails?.videoPublishedAt || entry.snippet?.publishedAt || null,
+        thumbnail: thumbnailFrom(entry.snippet?.thumbnails),
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        channelId: item.id,
+        channelTitle: item.snippet?.title || channel.name
       };
-    });
-  }));
-  return results.flat().sort((a, b) => {
-    if (a.status !== b.status) return a.status === 'LIVE NOW' ? -1 : 1;
-    return new Date(a.scheduledStartTime || a.publishedAt || 0) - new Date(b.scheduledStartTime || b.publishedAt || 0);
-  });
-}
+    }).filter(Boolean);
 
-async function getLiveUpcoming(channels, { forceRefresh = false } = {}) {
-  if (!forceRefresh && liveCache.value && Date.now() - liveCache.cachedAt < LIVE_CACHE_TTL_MS) return liveCache.value;
-  if (liveCache.inFlight) return liveCache.inFlight;
-  liveCache.inFlight = (async () => {
-    try {
-      const fresh = await fetchLiveUpcoming(channels);
-      liveCache.value = fresh;
-      liveCache.cachedAt = Date.now();
-      return fresh;
-    } catch (error) {
-      if (liveCache.value) {
-        console.warn(`Using cached live/upcoming results: ${error.message}`);
-        return liveCache.value;
+    const playlists = (playlistsResponse.items || []).map(playlist => ({
+      id: playlist.id,
+      title: playlist.snippet?.title || 'Untitled playlist',
+      description: playlist.snippet?.description || '',
+      thumbnail: thumbnailFrom(playlist.snippet?.thumbnails),
+      itemCount: playlist.contentDetails?.itemCount || 0,
+      url: `https://www.youtube.com/playlist?list=${playlist.id}`
+    }));
+
+    return {
+      channel: {
+        id: item.id,
+        title: item.snippet?.title || channel.name,
+        description: item.snippet?.description || '',
+        customUrl: item.snippet?.customUrl || null,
+        thumbnail: thumbnailFrom(item.snippet?.thumbnails),
+        uploadsPlaylistId,
+        subscriberCount: item.statistics?.subscriberCount || null,
+        videoCount: item.statistics?.videoCount || null,
+        url: `https://www.youtube.com/channel/${item.id}`
+      },
+      videos,
+      playlists,
+      fetchedAt: new Date().toISOString()
+    };
+  }
+
+  async function getChannelData(channel, { forceRefresh = false } = {}) {
+    const cached = channelCache.get(channel.id);
+    if (!forceRefresh && cached?.value && Date.now() - cached.cachedAt < CACHE_TTL_MS) return cached.value;
+    if (cached?.inFlight) return cached.inFlight;
+
+    const entry = cached || { value: null, cachedAt: 0, inFlight: null };
+    entry.inFlight = (async () => {
+      try {
+        const fresh = await fetchChannelData(channel);
+        entry.value = fresh;
+        entry.cachedAt = Date.now();
+        return fresh;
+      } catch (error) {
+        if (entry.value) {
+          console.warn(`Using cached channel data for ${channel.name}: ${error.message}`);
+          return entry.value;
+        }
+        throw error;
+      } finally {
+        entry.inFlight = null;
       }
-      throw error;
-    } finally {
-      liveCache.inFlight = null;
-    }
-  })();
-  return liveCache.inFlight;
+    })();
+    channelCache.set(channel.id, entry);
+    return entry.inFlight;
+  }
+
+  async function fetchLiveUpcoming(channels) {
+    const results = await Promise.all(channels.filter(channel => channel.enabled && channel.monitorLive).map(async channel => {
+      const [liveSearch, upcomingSearch] = await Promise.all([
+        youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', eventType: 'live', order: 'date', maxResults: 50 }),
+        youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', eventType: 'upcoming', order: 'date', maxResults: 50 })
+      ]);
+      const candidates = [...(liveSearch.items || []), ...(upcomingSearch.items || [])];
+      const ids = [...new Set(candidates.map(result => result.id?.videoId).filter(Boolean))];
+      if (!ids.length) return [];
+      const details = await youtubeGet('videos', {
+        part: 'snippet,liveStreamingDetails',
+        id: ids.join(','),
+        maxResults: 50
+      });
+      return (details.items || []).filter(video => {
+        const status = video.snippet?.liveBroadcastContent;
+        return status === 'live' || status === 'upcoming' || Boolean(video.liveStreamingDetails?.scheduledStartTime && !video.liveStreamingDetails?.actualEndTime);
+      }).map(video => {
+        const live = video.snippet?.liveBroadcastContent === 'live' || Boolean(video.liveStreamingDetails?.actualStartTime && !video.liveStreamingDetails?.actualEndTime);
+        return {
+          id: video.id,
+          title: video.snippet?.title || 'Untitled broadcast',
+          description: video.snippet?.description || '',
+          thumbnail: thumbnailFrom(video.snippet?.thumbnails),
+          channelId: channel.id,
+          channelTitle: video.snippet?.channelTitle || channel.name,
+          publishedAt: video.snippet?.publishedAt || null,
+          scheduledStartTime: video.liveStreamingDetails?.scheduledStartTime || null,
+          actualStartTime: video.liveStreamingDetails?.actualStartTime || null,
+          status: live ? 'LIVE NOW' : 'UPCOMING',
+          url: `https://www.youtube.com/watch?v=${video.id}`
+        };
+      });
+    }));
+    return results.flat().sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'LIVE NOW' ? -1 : 1;
+      return new Date(a.scheduledStartTime || a.publishedAt || 0) - new Date(b.scheduledStartTime || b.publishedAt || 0);
+    });
+  }
+
+  async function getLiveUpcoming(channels, { forceRefresh = false } = {}) {
+    if (!forceRefresh && liveCache.value && Date.now() - liveCache.cachedAt < LIVE_CACHE_TTL_MS) return liveCache.value;
+    if (liveCache.inFlight) return liveCache.inFlight;
+    liveCache.inFlight = (async () => {
+      try {
+        const fresh = await fetchLiveUpcoming(channels);
+        liveCache.value = fresh;
+        liveCache.cachedAt = Date.now();
+        return fresh;
+      } catch (error) {
+        if (liveCache.value) {
+          console.warn(`Using cached live/upcoming results: ${error.message}`);
+          return liveCache.value;
+        }
+        throw error;
+      } finally {
+        liveCache.inFlight = null;
+      }
+    })();
+    return liveCache.inFlight;
+  }
+
+  return { fetchChannelData, getChannelData, fetchLiveUpcoming, getLiveUpcoming };
 }
 
-module.exports = {
-  fetchChannelData,
-  getChannelData,
-  fetchLiveUpcoming,
-  getLiveUpcoming,
-  CACHE_TTL_MS,
-  LIVE_CACHE_TTL_MS
-};
+module.exports = { createYouTubeClient, CACHE_TTL_MS, LIVE_CACHE_TTL_MS };
