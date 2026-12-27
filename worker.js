@@ -39,7 +39,7 @@ function buildInterface(env, origin) {
       { name: 'stream', types: ['movie', 'channel'], idPrefixes: ['yt_id:', 'ytvideo:'] }
     ],
     types: ['movie', 'channel'],
-    idPrefixes: ['ytvideo:', 'ytchannel:'],
+    idPrefixes: ['yt_id:', 'ytvideo:', 'ytchannel:'],
     catalogs: [
       { type: 'movie', id: 'youtube_live_upcoming', name: 'YouTube - Live / Scheduled' },
       { type: 'movie', id: 'youtube_todays_uploads', name: "YouTube - Today's Uploads" },
