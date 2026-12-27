@@ -1,0 +1,46 @@
+name: Validate Stremio add-on
+
+on:
+  push:
+    branches:
+      - poc/youtube-stremio-development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: poc/youtube-stremio-development
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+      - name: Start add-on server
+        run: |
+          PORT=7001 node addon.js > addon.log 2>&1 &
+          echo $! > addon.pid
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail http://127.0.0.1:7001/manifest.json -o manifest.json; then
+              break
+            fi
+            sleep 1
+          done
+          test -s manifest.json || { cat addon.log; exit 1; }
+      - name: Validate Stremio manifest
+        run: |
+          node -e "const m=require('./manifest.json'); if(m.id!=='com.gearoidm.youtubechannels') throw new Error('Unexpected add-on ID'); if(!Array.isArray(m.resources) || !m.resources.includes('catalog') || !m.resources.includes('meta') || !m.resources.includes('stream')) throw new Error('Missing required resources'); if(!Array.isArray(m.catalogs) || !m.catalogs.some(c=>c.id==='united_stand_latest')) throw new Error('Expected catalogue missing'); console.log('Manifest validated:', m.id);"
+      - name: Stop add-on server
+        if: always()
+        run: |
+          if [ -f addon.pid ]; then kill $(cat addon.pid) || true; fi
