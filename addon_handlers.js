@@ -12,18 +12,6 @@ function dublinDateKey(value) {
 }
 
 
-function dublinWeekRange(value) {
-  const key = dublinDateKey(value);
-  if (!key) return null;
-  const parts = key.split('-').map(Number);
-  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
-  const start = date.toISOString().slice(0, 10);
-  date.setUTCDate(date.getUTCDate() + 6);
-  return { start, end: date.toISOString().slice(0, 10) };
-}
-
 function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () => new Date() }) {
   if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('At least one channel is required.');
   if (typeof getChannelData !== 'function' || typeof getLiveUpcoming !== 'function') {
@@ -56,13 +44,17 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
 
   async function catalogHandler(args = {}) {
     if (args.type === 'movie' && args.id === 'youtube_live_upcoming') {
-      const range = dublinWeekRange(now());
-      const broadcasts = await getLiveUpcoming(channels);
+      const currentTime = new Date(now()).getTime();
+      const cutoffTime = currentTime + 48 * 60 * 60 * 1000;
+      const broadcasts = await getLiveUpcoming(channels).catch(error => {
+        console.warn(`Live / Scheduled lookup unavailable: ${error.message}`);
+        return [];
+      });
       const filtered = broadcasts.filter(video => {
         if (video.status === 'LIVE NOW') return true;
-        if (video.status !== 'UPCOMING' || !video.scheduledStartTime || !range) return false;
-        const scheduled = dublinDateKey(video.scheduledStartTime);
-        return scheduled >= range.start && scheduled <= range.end;
+        if (video.status !== 'UPCOMING' || !video.scheduledStartTime) return false;
+        const scheduledTime = new Date(video.scheduledStartTime).getTime();
+        return Number.isFinite(scheduledTime) && scheduledTime >= currentTime && scheduledTime <= cutoffTime;
       });
       return { metas: filtered.map(video => videoMeta(video, { broadcast: true })) };
     }
@@ -91,15 +83,20 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
     }
     if (args.type === 'channel' && args.id === 'youtube_channels') {
       const metas = await Promise.all(enabledChannels.map(async channel => {
-        const data = await getChannelData(channel);
+        let data = null;
+        try {
+          data = await getChannelData(channel);
+        } catch (error) {
+          console.warn(`Channel metadata unavailable for ${channel.name}: ${error.message}`);
+        }
         return {
           id: `${CHANNEL_PREFIX}${channel.slug}`,
           type: 'channel',
-          name: data.channel.title,
-          poster: data.channel.thumbnail || channel.poster,
+          name: channel.name,
+          poster: channel.poster || data?.channel?.thumbnail || undefined,
           posterShape: 'square',
-          background: channel.background || data.channel.thumbnail || undefined,
-          description: data.channel.description || `Browse ${channel.name} videos and playlists.`
+          background: channel.background || data?.channel?.thumbnail || undefined,
+          description: data?.channel?.description || `Browse ${channel.name} videos and playlists.`
         };
       }));
       return { metas };
@@ -112,13 +109,19 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
       const slug = args.id.slice(CHANNEL_PREFIX.length);
       const channel = channelBySlug.get(slug);
       if (!channel) return { meta: null };
-      const data = await getChannelData(channel);
+      let data;
+      try {
+        data = await getChannelData(channel);
+      } catch (error) {
+        console.warn(`Channel detail unavailable for ${channel.name}: ${error.message}`);
+        return { meta: { id: args.id, type: 'channel', name: channel.name, poster: channel.poster || undefined, posterShape: 'square', description: `YouTube data is temporarily unavailable for ${channel.name}.`, videos: [] } };
+      }
       return {
         meta: {
           id: args.id,
           type: 'channel',
-          name: data.channel.title,
-          description: data.channel.description,
+          name: channel.name,
+          description: data.channel.description || `Browse ${channel.name} videos and playlists.`,
           poster: channel.poster || data.channel.thumbnail || undefined,
           posterShape: 'square',
           background: channel.background || data.channel.thumbnail || undefined,
