@@ -25,7 +25,7 @@ jobs:
 
       - name: Run update script
         working-directory: ${{ github.workspace }}
-        run: node Update_youtube_feed.js
+        run: node update_youtube_feed.js
 
       - name: Commit and push changes
         run: |
