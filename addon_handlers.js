@@ -179,7 +179,13 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
         const broadcasts = await getLiveUpcoming(channels);
         const broadcast = broadcasts.find(item => item.id === videoId);
         if (broadcast) {
-          return { meta: { ...videoMeta(broadcast, { broadcast: true }), background: broadcast.thumbnail || undefined, website: broadcast.url, behaviorHints: { defaultVideoId: videoId } } };
+          return { meta: {
+            ...videoMeta(broadcast, { broadcast: true }),
+            background: broadcast.thumbnail || undefined,
+            website: broadcast.url,
+            videos: [{ id: args.id, title: broadcast.title, released: broadcast.publishedAt || undefined, thumbnail: broadcast.thumbnail || undefined, overview: broadcast.description || undefined, streams: videoStream(broadcast) }],
+            behaviorHints: { defaultVideoId: videoId }
+          } };
         }
       } catch (error) {
         console.warn(`Broadcast metadata lookup failed for ${videoId}: ${error.message}`);
