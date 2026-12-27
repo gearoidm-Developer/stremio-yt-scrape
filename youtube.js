@@ -140,7 +140,7 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
     if (staleChannels.length) {
       try {
         const response = await youtubeGet('channels', {
-          part: 'snippet,contentDetails',
+          part: 'snippet,contentDetails,statistics',
           id: staleChannels.map(channel => channel.id).join(','),
           maxResults: 50
         });
