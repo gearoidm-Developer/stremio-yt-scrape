@@ -159,6 +159,47 @@ test('valid YouTube IDs remain playable when live and channel lookups fail', asy
   assert.equal(meta.meta.behaviorHints.defaultVideoId, 'abcdefghijk');
 });
 
+test('live monitor batches channel discovery and limits candidates to 20 per channel', async () => {
+  const { createYouTubeClient } = require('../youtube');
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(url);
+    const resource = parsed.pathname.split('/').pop();
+    calls.push({ resource, params: parsed.searchParams });
+    let items = [];
+    if (resource === 'channels') {
+      items = channels.map(channel => ({
+        id: channel.id,
+        snippet: { title: channel.name },
+        contentDetails: { relatedPlaylists: { uploads: `uploads-${channel.id}` } }
+      }));
+    } else if (resource === 'playlistItems') {
+      const suffix = parsed.searchParams.get('playlistId').slice(-2);
+      items = Array.from({ length: 20 }, (_, index) => {
+        const numeric = String(Number(suffix) * 20 + index).padStart(8, '0');
+        const videoId = `vid${numeric}`;
+        return {
+          contentDetails: { videoId, videoPublishedAt: '2026-12-27T10:00:00Z' },
+          snippet: { title: `Candidate ${videoId}`, resourceId: { videoId } }
+        };
+      });
+    }
+    return new Response(JSON.stringify({ items }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const client = createYouTubeClient('test-key');
+    await client.fetchLiveUpcoming(channels);
+    assert.equal(calls.filter(call => call.resource === 'channels').length, 1);
+    assert.equal(calls.filter(call => call.resource === 'playlistItems').length, 16);
+    assert.equal(calls.filter(call => call.resource === 'videos').length, 7);
+    assert.equal(calls.length, 24);
+    assert.ok(calls.filter(call => call.resource === 'playlistItems').every(call => call.params.get('maxResults') === '20'));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('live lookup can derive broadcasts from upload playlist entries without search.list', async () => {
   const { createYouTubeClient } = require('../youtube');
   const originalFetch = global.fetch;
