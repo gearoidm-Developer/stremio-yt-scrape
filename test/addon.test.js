@@ -34,8 +34,8 @@ function makeHandlers() {
 }
 
 test('registry contains the configured enabled channels', () => {
-  assert.equal(channels.length, 2);
-  assert.deepEqual(channels.map(channel => channel.name), ['The United Stand', 'The Why Files']);
+  assert.equal(channels.length, 16);
+  assert.deepEqual(channels.slice(0, 2).map(channel => channel.name), ['The United Stand', 'The Why Files']);
   assert.ok(channels.every(channel => channel.enabled && channel.browseEnabled && channel.monitorLive));
 });
 
