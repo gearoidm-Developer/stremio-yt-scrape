@@ -1,0 +1,17 @@
+name = "stremio-youtube-staging"
+main = "worker.js"
+compatibility_date = "2026-12-27"
+workers_dev = true
+
+[vars]
+ENVIRONMENT = "staging"
+YOUTUBE_CACHE_TTL_MS = "3600000"
+YOUTUBE_LIVE_CACHE_TTL_MS = "300000"
+
+[env.production]
+name = "stremio-youtube-production"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+YOUTUBE_CACHE_TTL_MS = "3600000"
+YOUTUBE_LIVE_CACHE_TTL_MS = "300000"
