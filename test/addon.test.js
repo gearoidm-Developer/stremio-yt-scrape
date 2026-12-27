@@ -19,7 +19,8 @@ const channelData = new Map([
 ]);
 const broadcasts = [
   { id: 'live001', title: 'United Stand live now', status: 'LIVE NOW', channelId: united.id, channelTitle: united.name, thumbnail: 'https://img.example/live.jpg', url: 'https://youtube.com/watch?v=live001' },
-  { id: 'up001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up001' }
+  { id: 'up001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up001' },
+  { id: 'nextweek', title: 'Next week premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2027-01-05T19:00:00.000Z', thumbnail: 'https://img.example/next.jpg', url: 'https://youtube.com/watch?v=nextweek' }
 ];
 
 function makeHandlers() {
@@ -43,6 +44,7 @@ test('Live & Upcoming is one cross-channel movie catalogue', async () => {
   const handlers = makeHandlers();
   const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_live_upcoming' });
   assert.equal(result.metas.length, 2);
+  assert.equal(result.metas.some(meta => meta.id === `${VIDEO_PREFIX}nextweek`), false);
   assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
@@ -96,6 +98,7 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
       const base = channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name }, videos: [], playlists: [] };
       if (channel.id === united.id) return { ...base, videos: [
         ...base.videos,
+        { id: 'live001', title: 'Active stream replay placeholder', publishedAt: '2026-12-27T11:30:00.000Z' },
         { id: 'today-later', title: 'Later today', publishedAt: '2026-12-27T11:00:00.000Z' },
         { id: 'today-early', title: 'Earlier today', publishedAt: '2026-12-27T08:00:00.000Z' }
       ]};
