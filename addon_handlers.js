@@ -1,4 +1,5 @@
-const VIDEO_PREFIX = 'ytvideo:';
+const VIDEO_PREFIX = 'yt_id:';
+const LEGACY_VIDEO_PREFIX = 'ytvideo:';
 const CHANNEL_PREFIX = 'ytchannel:';
 
 function dublinDateKey(value) {
@@ -21,6 +22,24 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
   const enabledChannels = channels.filter(channel => channel.enabled && channel.browseEnabled);
   const channelBySlug = new Map(enabledChannels.map(channel => [channel.slug, channel]));
 
+  const channelById = new Map(enabledChannels.map(channel => [channel.id, channel]));
+
+  function videoResourceId(video) {
+    return video.channelId ? `${VIDEO_PREFIX}${video.channelId}:${video.id}` : `${LEGACY_VIDEO_PREFIX}${video.id}`;
+  }
+
+  function parseVideoResourceId(id) {
+    if (typeof id !== 'string') return null;
+    if (id.startsWith(VIDEO_PREFIX)) {
+      const value = id.slice(VIDEO_PREFIX.length);
+      const separator = value.indexOf(':');
+      if (separator <= 0) return null;
+      return { channelId: value.slice(0, separator), videoId: value.slice(separator + 1) };
+    }
+    if (id.startsWith(LEGACY_VIDEO_PREFIX)) return { channelId: null, videoId: id.slice(LEGACY_VIDEO_PREFIX.length) };
+    return null;
+  }
+
   function videoStream(video) {
     return [{ ytId: video.id, title: 'YouTube video', name: 'YouTube' }];
   }
@@ -34,7 +53,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
         ? `UPCOMING · ${new Date(video.scheduledStartTime).toLocaleString('en-IE', { timeZone: 'Europe/Dublin' })}`
         : video.publishedAt ? new Date(video.publishedAt).toISOString().slice(0, 10) : undefined;
     return {
-      id: `${VIDEO_PREFIX}${video.id}`,
+      id: videoResourceId(video),
       type: 'movie',
       name: `${statusPrefix}${video.title}`,
       poster: video.thumbnail || undefined,
@@ -139,7 +158,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
             }))
           ],
           videos: data.videos.map(video => ({
-            id: `${VIDEO_PREFIX}${video.id}`,
+            id: videoResourceId(video),
             title: video.title,
             released: video.publishedAt || undefined,
             thumbnail: video.thumbnail || undefined,
@@ -153,9 +172,13 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
     }
 
     if (args.type === 'movie' && typeof args.id === 'string' && args.id.startsWith(VIDEO_PREFIX)) {
-      const videoId = args.id.slice(VIDEO_PREFIX.length);
-      if (!videoId) return { meta: null };
-      for (const channel of enabledChannels) {
+      const parsedVideo = parseVideoResourceId(args.id);
+      if (!parsedVideo?.videoId) return { meta: null };
+      const { videoId, channelId } = parsedVideo;
+      const candidateChannels = channelId && channelById.has(channelId)
+        ? [channelById.get(channelId)]
+        : enabledChannels;
+      for (const channel of candidateChannels) {
         try {
           const data = await getChannelData(channel, { includePlaylists: false });
           const video = (data.videos || []).find(item => item.id === videoId);
@@ -221,4 +244,4 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
   return { catalogHandler, metaHandler, streamHandler };
 }
 
-module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey };
+module.exports = { createHandlers, VIDEO_PREFIX, LEGACY_VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey };
