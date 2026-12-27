@@ -93,8 +93,10 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
   const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}${united.id}:live0000001` });
   assert.equal(liveMeta.meta.name, '🔴 LIVE · United Stand live now');
   assert.deepEqual(liveMeta.meta.videos[0].streams, [{ ytId: 'live0000001', title: 'YouTube video', name: 'YouTube' }]);
+  assert.equal(liveMeta.meta.behaviorHints.defaultVideoId, `${VIDEO_PREFIX}${united.id}:live0000001`);
   const upcomingMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}${whyFiles.id}:up001000001` });
   assert.deepEqual(upcomingMeta.meta.videos[0].streams, [{ ytId: 'up001000001', title: 'YouTube video', name: 'YouTube' }]);
+  assert.equal(upcomingMeta.meta.behaviorHints.defaultVideoId, `${VIDEO_PREFIX}${whyFiles.id}:up001000001`);
   const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}${whyFiles.id}:up001000001` });
   assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001000001', title: 'YouTube video', name: 'YouTube' }]);
 });
@@ -164,7 +166,8 @@ test('valid YouTube IDs remain playable when live and channel lookups fail', asy
   const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}${united.id}:abcdefghijk` });
   assert.deepEqual(stream.streams, [{ ytId: 'abcdefghijk', title: 'YouTube video', name: 'YouTube' }]);
   const meta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}${united.id}:abcdefghijk` });
-  assert.equal(meta.meta.behaviorHints.defaultVideoId, 'abcdefghijk');
+  assert.equal(meta.meta.behaviorHints.defaultVideoId, `${VIDEO_PREFIX}${united.id}:abcdefghijk`);
+  assert.equal(meta.meta.videos[0].id, meta.meta.behaviorHints.defaultVideoId);
 });
 
 test("Today's Uploads cold request stays below the Worker subrequest ceiling", async () => {
