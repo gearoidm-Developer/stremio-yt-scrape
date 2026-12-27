@@ -1,50 +1,35 @@
-const fs = require('fs');
 
-const channelIDs = [
-  'UCMmVpVpVB0BMS1OWwvEdWLPoCQ'
-];
+const fs = require('fs');
 
 async function fetchYouTubeData() {
   const apiKey = process.env.YOUTUBEV3;
-  if (!apiKey) {
-    console.error('API key missing');
-    return;
+  const channelId = 'UCMmVpVpVB0BMS1OWwvEdWLPoCQ';
+
+  const playlistRes = await fetch(`https://www.googleapis.com/youtube/v3/playlists?part=id&channelId=${channelId}&maxResults=50&key=${apiKey}`);
+  if (!playlistRes.ok) {
+    throw new Error(`Failed to fetch playlists: ${await playlistRes.text()}`);
   }
+  const playlistData = await playlistRes.json();
+  const playlists = playlistData.items || [];
 
-  for (const channelId of channelIDs) {
-    try {
-      const channelRes = await fetch(`https://www.googleapis.com/youtube/v3/channels?part=contentDetails&id=${channelId}&key=${apiKey}`);
-      if (!channelRes.ok) {
-        throw new Error(`Channel fetch failed: ${await channelRes.text()}`);
-      }
-      const channelData = await channelRes.json();
-      const uploadsPlaylistId = channelData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  const playlistPromises = playlists.map(playlist =>
+    fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${playlist.id}&maxResults=50&key=${apiKey}`)
+      .then(res => {
+        if (!res.ok) throw new Error(`Failed to fetch items for playlist ${playlist.id}`);
+        return res.json();
+      })
+      .then(data => data.items || [])
+  );
 
-      if (!uploadsPlaylistId) {
-        console.warn(`No uploads playlist found for ${channelId}`);
-        continue;
-      }
+  const nestedVideos = await Promise.all(playlistPromises);
+  const flatVideos = nestedVideos.flat();
 
-      const itemsRes = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${uploadsPlaylistId}&maxResults=10&key=${apiKey}`);
-      if (!itemsRes.ok) {
-        throw new Error(`Playlist items fetch failed: ${await itemsRes.text()}`);
-      }
-      const itemsData = await itemsRes.json();
-      
-      const feedItems = itemsData.items.map(item => ({
-        id: item.contentDetails.videoId,
-        title: item.snippet.title,
-        publishedAt: item.contentDetails.videoPublishedAt,
-        thumbnail: item.snippet.thumbnails?.high?.url
-      }));
+  flatVideos.sort((a, b) => new Date(b.snippet.publishedAt) - new Date(a.snippet.publishedAt));
 
-      fs.writeFileSync('youtube_feed.json', JSON.stringify(feedItems, null, 2));
-      console.log(`Successfully updated youtube_feed.json with ${feedItems.length} items.`);
+  const topTen = flatVideos.slice(0, 10);
 
-    } catch (error) {
-      console.error(`Error processing ${channelId}:`, error);
-    }
-  }
+  console.log(JSON.stringify(topTen, null, 2));
+  return topTen;
 }
 
-fetchYouTubeData();
+fetchYouTubeData().catch(err => console.error(err));
