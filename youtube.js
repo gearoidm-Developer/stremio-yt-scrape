@@ -4,6 +4,7 @@ const LIVE_CACHE_TTL_MS = 60 * 1000;
 
 function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS, liveFeedCacheTtlMs = liveCacheTtlMs } = {}) {
   const channelCache = new Map();
+  const channelInfoCache = new Map();
   const liveFeedCache = new Map();
   const liveCache = { value: null, cachedAt: 0, inFlight: null };
 
@@ -26,13 +27,17 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
   }
 
   async function fetchChannelData(channel, { includePlaylists = true } = {}) {
-    const channelResponse = await youtubeGet('channels', {
-      part: 'snippet,contentDetails,statistics',
-      id: channel.id,
-      maxResults: 1
-    });
-    const item = channelResponse.items?.[0];
-    if (!item) throw new Error(`YouTube returned no channel for ID ${channel.id}.`);
+    let item = channelInfoCache.get(channel.id);
+    if (!item) {
+      const channelResponse = await youtubeGet('channels', {
+        part: 'snippet,contentDetails,statistics',
+        id: channel.id,
+        maxResults: 1
+      });
+      item = channelResponse.items?.[0];
+      if (!item) throw new Error(`YouTube returned no channel for ID ${channel.id}.`);
+      channelInfoCache.set(channel.id, item);
+    }
 
     const uploadsPlaylistId = item.contentDetails?.relatedPlaylists?.uploads;
     const [uploadsResponse, playlistsResponse] = await Promise.all([
@@ -139,7 +144,10 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
           id: staleChannels.map(channel => channel.id).join(','),
           maxResults: 50
         });
-        for (const item of response.items || []) channelItems.set(item.id, item);
+        for (const item of response.items || []) {
+          channelItems.set(item.id, item);
+          channelInfoCache.set(item.id, item);
+        }
       } catch (error) {
         console.warn(`Live channel lookup failed: ${error.message}`);
       }
