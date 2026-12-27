@@ -35,13 +35,51 @@ function buildInterface(env) {
   return addon.getInterface();
 }
 
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }
+  });
+}
+
+function parseExtra(value) {
+  if (!value) return {};
+  return Object.fromEntries(value.split('&').filter(Boolean).map(part => {
+    const [key, ...rest] = part.split('=');
+    return [decodeURIComponent(key), decodeURIComponent(rest.join('='))];
+  }));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/health') {
-      return Response.json({ ok: true, service: 'stremio-youtube-addon', environment: env.ENVIRONMENT || 'unknown' });
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { headers: {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'content-type'
+      }});
     }
-    const addonInterface = buildInterface(env);
-    return addonInterface(request);
+    if (url.pathname === '/health') {
+      return json({ ok: true, service: 'stremio-youtube-addon', environment: env.ENVIRONMENT || 'unknown' });
+    }
+    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+
+    const addon = buildInterface(env);
+    if (url.pathname === '/manifest.json') return json(addon.manifest);
+
+    const match = url.pathname.match(/^\/(catalog|meta|stream)\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/);
+    if (!match) return json({ error: 'Not found' }, 404);
+
+    const [, resource, type, rawId, rawExtra] = match;
+    const id = decodeURIComponent(rawId);
+    const extra = parseExtra(rawExtra);
+    try {
+      const result = await addon.get(resource, type, id, extra);
+      return json(result);
+    } catch (error) {
+      console.error(`Add-on request failed: ${resource}/${type}/${id}`, error);
+      return json(resource === 'catalog' ? { metas: [] } : resource === 'meta' ? { meta: null } : { streams: [] });
+    }
   }
 };
