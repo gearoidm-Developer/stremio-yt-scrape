@@ -1,4 +1,5 @@
 const fs = require('fs');
+const xml2js = require('xml2js');
 
 const channelIds = [
   'UCMmVpVB0BwSIOWVedWlPocQ' // Replace with your target channel IDs
@@ -6,36 +7,34 @@ const channelIds = [
 
 async function fetchYouTubeFeeds() {
   const metas = [];
+  const parser = new xml2js.Parser({ explicitArray: false });
 
   for (const id of channelIds) {
     try {
-      const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`);
+      const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; GitHubActions/2.0; +https://github.com/actions)'
+        }
+      });
       const xml = await response.text();
+      const result = await parser.parseStringPromise(xml);
 
-      // Extract entry blocks
-      const entryRegex = /<entry>([\s\S]*?)<\/entry>/g;
-      let entryMatch;
+      if (result && result.feed && result.feed.entry) {
+        const entries = Array.isArray(result.feed.entry) ? result.feed.entry : [result.feed.entry];
 
-      while ((entryMatch = entryRegex.exec(xml)) !== null) {
-        const entry = entryMatch[1];
+        for (const entry of entries) {
+          const videoTitle = entry.title;
+          const videoId = entry['yt:videoId'] || (entry.id && entry.id.replace('yt:video:', ''));
 
-        const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
-        const linkMatch = entry.match(/<yt:videoId>(.*?)<\/yt:videoId>/);
-
-        if (titleMatch && linkMatch) {
-          const videoTitle = titleMatch[1]
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>');
-          const videoId = linkMatch[1];
-
-          metas.push({
-            id: `yt_${videoId}`,
-            name: videoTitle,
-            type: 'other',
-            poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-            posterShape: 'landscape'
-          });
+          if (videoTitle && videoId) {
+            metas.push({
+              id: `yt_${videoId}`,
+              name: videoTitle,
+              type: 'other',
+              poster: `https://i3.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+              posterShape: 'landscape'
+            });
+          }
         }
       }
     } catch (err) {
