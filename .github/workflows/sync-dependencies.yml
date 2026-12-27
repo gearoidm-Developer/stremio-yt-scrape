@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - poc/youtube-stremio-development
-    paths:
-      - package.json
-      - package-lock.json
   workflow_dispatch:
 
 permissions:
