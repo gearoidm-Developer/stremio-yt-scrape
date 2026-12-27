@@ -116,42 +116,62 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
   }
 
   async function fetchLiveUpcoming(channels) {
-    const results = await Promise.all(channels.filter(channel => channel.enabled && channel.monitorLive).map(async channel => {
+    // Reuse the cached uploads playlists and inspect their video details in batches.
+    // search.list costs 100 quota units per request; videos.list costs 1.
+    const eligible = channels.filter(channel => channel.enabled && channel.monitorLive);
+    const channelData = await Promise.all(eligible.map(async channel => {
       try {
-      const search = await youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', order: 'date', maxResults: 50 });
-      const candidates = search.items || [];
-      const ids = [...new Set(candidates.map(result => result.id?.videoId).filter(Boolean))];
-      if (!ids.length) return [];
-      const details = await youtubeGet('videos', {
-        part: 'snippet,liveStreamingDetails',
-        id: ids.join(','),
-        maxResults: 50
-      });
-      return (details.items || []).filter(video => {
-        const status = video.snippet?.liveBroadcastContent;
-        return status === 'live' || status === 'upcoming' || Boolean(video.liveStreamingDetails?.scheduledStartTime && !video.liveStreamingDetails?.actualEndTime);
-      }).map(video => {
-        const live = video.snippet?.liveBroadcastContent === 'live' || Boolean(video.liveStreamingDetails?.actualStartTime && !video.liveStreamingDetails?.actualEndTime);
-        return {
-          id: video.id,
-          title: video.snippet?.title || 'Untitled broadcast',
-          description: video.snippet?.description || '',
-          thumbnail: thumbnailFrom(video.snippet?.thumbnails),
-          channelId: channel.id,
-          channelTitle: video.snippet?.channelTitle || channel.name,
-          publishedAt: video.snippet?.publishedAt || null,
-          scheduledStartTime: video.liveStreamingDetails?.scheduledStartTime || null,
-          actualStartTime: video.liveStreamingDetails?.actualStartTime || null,
-          status: live ? 'LIVE NOW' : 'UPCOMING',
-          url: `https://www.youtube.com/watch?v=${video.id}`
-        };
-      });
+        return { channel, data: await getChannelData(channel) };
       } catch (error) {
-        console.warn(`Live lookup failed for ${channel.name} (${channel.id}): ${error.message}`);
-        return [];
+        console.warn(`Live feed lookup failed for ${channel.name} (${channel.id}): ${error.message}`);
+        return { channel, data: null };
       }
     }));
-    return results.flat().sort((a, b) => {
+    const candidates = channelData.flatMap(({ channel, data }) =>
+      (data?.videos || []).map(video => ({ ...video, channelId: channel.id, channelTitle: data.channel?.title || channel.name }))
+    );
+    const byId = new Map(candidates.map(video => [video.id, video]));
+    const ids = [...byId.keys()];
+    if (!ids.length) return [];
+
+    const details = [];
+    for (let offset = 0; offset < ids.length; offset += 50) {
+      const batch = ids.slice(offset, offset + 50);
+      try {
+        const response = await youtubeGet('videos', {
+          part: 'snippet,liveStreamingDetails',
+          id: batch.join(','),
+          maxResults: 50
+        });
+        details.push(...(response.items || []));
+      } catch (error) {
+        console.warn(`Live video details lookup failed: ${error.message}`);
+      }
+    }
+
+    return details.filter(video => {
+      const status = video.snippet?.liveBroadcastContent;
+      return status === 'live' || status === 'upcoming' ||
+        Boolean(video.liveStreamingDetails?.scheduledStartTime && !video.liveStreamingDetails?.actualEndTime);
+    }).map(video => {
+      const base = byId.get(video.id) || {};
+      const live = video.snippet?.liveBroadcastContent === 'live' ||
+        Boolean(video.liveStreamingDetails?.actualStartTime && !video.liveStreamingDetails?.actualEndTime);
+      return {
+        ...base,
+        id: video.id,
+        title: video.snippet?.title || base.title || 'Untitled broadcast',
+        description: video.snippet?.description || base.description || '',
+        thumbnail: thumbnailFrom(video.snippet?.thumbnails) || base.thumbnail,
+        channelId: video.snippet?.channelId || base.channelId,
+        channelTitle: video.snippet?.channelTitle || base.channelTitle,
+        publishedAt: video.snippet?.publishedAt || base.publishedAt || null,
+        scheduledStartTime: video.liveStreamingDetails?.scheduledStartTime || null,
+        actualStartTime: video.liveStreamingDetails?.actualStartTime || null,
+        status: live ? 'LIVE NOW' : 'UPCOMING',
+        url: `https://www.youtube.com/watch?v=${video.id}`
+      };
+    }).sort((a, b) => {
       if (a.status !== b.status) return a.status === 'LIVE NOW' ? -1 : 1;
       return new Date(a.scheduledStartTime || a.publishedAt || 0) - new Date(b.scheduledStartTime || b.publishedAt || 0);
     });
