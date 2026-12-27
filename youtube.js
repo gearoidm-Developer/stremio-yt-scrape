@@ -2,8 +2,9 @@ const API_BASE = 'https://www.googleapis.com/youtube/v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const LIVE_CACHE_TTL_MS = 60 * 1000;
 
-function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS } = {}) {
+function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS, liveFeedCacheTtlMs = LIVE_CACHE_TTL_MS } = {}) {
   const channelCache = new Map();
+  const liveFeedCache = new Map();
   const liveCache = { value: null, cachedAt: 0, inFlight: null };
 
   async function youtubeGet(resource, params) {
@@ -119,27 +120,82 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
   }
 
   async function fetchLiveUpcoming(channels) {
-    // Reuse the cached uploads playlists and inspect their video details in batches.
-    // search.list costs 100 quota units per request; videos.list costs 1.
+    // Live monitoring has its own short-lived feed cache. It must not depend on
+    // the much longer cache used by Today's Uploads and channel Recent Uploads.
     const eligible = channels.filter(channel => channel.enabled && channel.monitorLive);
-    const channelData = await Promise.all(eligible.map(async channel => {
+    const now = Date.now();
+    const staleChannels = eligible.filter(channel => {
+      const cached = liveFeedCache.get(channel.id);
+      return !cached?.value || now - cached.cachedAt >= liveFeedCacheTtlMs;
+    });
+
+    // YouTube accepts up to 50 channel IDs in channels.list. Resolve all missing
+    // uploads-playlist IDs in one request instead of one request per channel.
+    const channelItems = new Map();
+    if (staleChannels.length) {
       try {
-        return { channel, data: await getChannelData(channel, { includePlaylists: false }) };
+        const response = await youtubeGet('channels', {
+          part: 'snippet,contentDetails',
+          id: staleChannels.map(channel => channel.id).join(','),
+          maxResults: 50
+        });
+        for (const item of response.items || []) channelItems.set(item.id, item);
+      } catch (error) {
+        console.warn(`Live channel lookup failed: ${error.message}`);
+      }
+    }
+
+    const channelFeeds = await Promise.all(eligible.map(async channel => {
+      const cached = liveFeedCache.get(channel.id);
+      if (cached?.value && now - cached.cachedAt < liveFeedCacheTtlMs) return cached.value;
+      try {
+        const channelItem = channelItems.get(channel.id);
+        const uploadsPlaylistId = channelItem?.contentDetails?.relatedPlaylists?.uploads || cached?.uploadsPlaylistId;
+        if (!uploadsPlaylistId) {
+          if (cached?.value) return cached.value;
+          return null;
+        }
+        const response = await youtubeGet('playlistItems', {
+          part: 'snippet,contentDetails',
+          playlistId: uploadsPlaylistId,
+          maxResults: 20
+        });
+        const videos = (response.items || []).map(entry => {
+          const videoId = entry.contentDetails?.videoId || entry.snippet?.resourceId?.videoId;
+          if (!videoId) return null;
+          return {
+            id: videoId,
+            title: entry.snippet?.title || 'Untitled video',
+            description: entry.snippet?.description || '',
+            publishedAt: entry.contentDetails?.videoPublishedAt || entry.snippet?.publishedAt || null,
+            thumbnail: thumbnailFrom(entry.snippet?.thumbnails),
+            channelId: channel.id,
+            channelTitle: channelItem?.snippet?.title || channel.name
+          };
+        }).filter(Boolean);
+        const value = { uploadsPlaylistId, videos };
+        liveFeedCache.set(channel.id, { value, cachedAt: Date.now() });
+        return value;
       } catch (error) {
         console.warn(`Live feed lookup failed for ${channel.name} (${channel.id}): ${error.message}`);
-        return { channel, data: null };
+        return cached?.value || null;
       }
     }));
-    // Recent broadcasts are normally among the newest uploads. Limit the detail
-    // lookup to the newest 20 per channel so a 16-channel catalogue stays safely
-    // below Cloudflare's per-invocation subrequest ceiling.
-    const candidates = channelData.flatMap(({ channel, data }) =>
-      (data?.videos || []).slice(0, 20).map(video => ({ ...video, channelId: channel.id, channelTitle: data.channel?.title || channel.name }))
+
+    const candidates = channelFeeds.flatMap((data, index) =>
+      (data?.videos || []).map(video => ({
+        ...video,
+        channelId: video.channelId || eligible[index].id,
+        channelTitle: video.channelTitle || eligible[index].name
+      }))
     );
     const byId = new Map(candidates.map(video => [video.id, video]));
     const ids = [...byId.keys()];
     if (!ids.length) return [];
 
+    // Batch video details in groups of 50. With 16 channels and 20 candidates
+    // each, this is at most 7 videos.list calls (plus 1 channels.list and
+    // 16 playlistItems.list calls) on a cold live-feed cache.
     const details = [];
     for (let offset = 0; offset < ids.length; offset += 50) {
       const batch = ids.slice(offset, offset + 50);
