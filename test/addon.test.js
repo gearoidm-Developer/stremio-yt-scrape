@@ -159,29 +159,44 @@ test('live lookup can derive broadcasts from upload playlist entries without sea
   const { createYouTubeClient } = require('../youtube');
   const originalFetch = global.fetch;
   const calls = [];
+  const channel = channels[0];
   global.fetch = async url => {
     const parsed = new URL(url);
-    calls.push({ resource: parsed.pathname.split('/').pop(), params: parsed.searchParams });
-    if (parsed.pathname.endsWith('/videos')) {
-      return new Response(JSON.stringify({ items: [{
+    const resource = parsed.pathname.split('/').pop();
+    calls.push({ resource, params: parsed.searchParams });
+    let payload;
+    if (resource === 'channels') {
+      payload = { items: [{
+        id: channel.id,
+        snippet: { title: channel.name },
+        contentDetails: { relatedPlaylists: { uploads: 'uploads001' } }
+      }] };
+    } else if (resource === 'playlistItems') {
+      payload = { items: [{
+        contentDetails: { videoId: 'live001', videoPublishedAt: '2026-12-27T10:00:00Z' },
+        snippet: { title: 'Live from playlist', resourceId: { videoId: 'live001' } }
+      }] };
+    } else if (resource === 'playlists') {
+      payload = { items: [] };
+    } else if (resource === 'videos') {
+      payload = { items: [{
         id: 'live001',
-        snippet: { title: 'Live from playlist', channelId: united.id, channelTitle: united.name, liveBroadcastContent: 'live', thumbnails: {} },
+        snippet: { title: 'Live from playlist', channelId: channel.id, channelTitle: channel.name, liveBroadcastContent: 'live', thumbnails: {} },
         liveStreamingDetails: { actualStartTime: '2026-12-27T10:00:00Z' }
-      }]}), { status: 200, headers: { 'content-type': 'application/json' } });
+      }] };
+    } else {
+      throw new Error('Unexpected YouTube API resource: ' + parsed.pathname);
     }
-    throw new Error('Unexpected YouTube API resource: ' + parsed.pathname);
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
     const client = createYouTubeClient('test-key');
-    client.getChannelData = async channel => ({
-      channel: { id: channel.id, title: channel.name },
-      videos: channel.id === united.id ? [{ id: 'live001', title: 'Live from playlist', publishedAt: '2026-12-27T10:00:00Z' }] : [],
-      playlists: []
-    });
-    const result = await client.fetchLiveUpcoming(channels.slice(0, 2));
+    const result = await client.fetchLiveUpcoming([channel]);
     assert.equal(result.length, 1);
     assert.equal(result[0].status, 'LIVE NOW');
     assert.equal(calls.some(call => call.resource === 'search'), false);
+    assert.ok(calls.some(call => call.resource === 'playlistItems'));
+    assert.ok(calls.some(call => call.resource === 'videos'));
   } finally {
     global.fetch = originalFetch;
   }
