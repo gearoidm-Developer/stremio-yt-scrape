@@ -1,4 +1,4 @@
-name: Validate YouTube Feed Cache
+name: Validate YouTube Channel Registry
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  validate-feed:
+  validate-registry:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -21,23 +21,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Validate committed feed JSON
+      - name: Validate channel registry
         run: |
           node - <<'NODE'
-          const fs = require('node:fs');
-          const feed = JSON.parse(fs.readFileSync('youtube_feed.json', 'utf8'));
-          if (!Array.isArray(feed.videos)) throw new Error('Feed videos array missing');
-          if (feed.videos.length > 10) throw new Error('Feed exceeds configured 10-video limit');
-          for (const video of feed.videos) {
-            if (typeof video.id !== 'string' || !video.id) throw new Error('Video ID missing');
-            if (typeof video.title !== 'string') throw new Error('Video title missing');
+          const registry = require('./channel_registry.json');
+          if (!Array.isArray(registry.channels) || registry.channels.length !== 2) {
+            throw new Error('Expected exactly two configured channels');
           }
-          console.log('Validated cached feed:', feed.channel?.title, feed.videos.length, 'videos');
+          const ids = registry.channels.map(channel => channel.id);
+          if (new Set(ids).size !== ids.length) throw new Error('Duplicate channel IDs');
+          for (const channel of registry.channels) {
+            for (const field of ['id', 'slug', 'name']) {
+              if (typeof channel[field] !== 'string' || !channel[field]) throw new Error(`Missing channel ${field}`);
+            }
+          }
+          console.log('Validated channel registry:', registry.channels.map(channel => channel.name).join(', '));
           NODE
-      - name: Upload validated feed artifact
+      - name: Upload validated registry artifact
         uses: actions/upload-artifact@v4
         with:
-          name: youtube-feed-json
-          path: youtube_feed.json
+          name: youtube-channel-registry
+          path: channel_registry.json
           if-no-files-found: error
           retention-days: 7
