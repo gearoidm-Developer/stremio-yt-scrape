@@ -17,7 +17,7 @@ async function fetchYouTubeFeeds() {
       );
       if (!channelRes.ok) {
         console.error(`Failed to fetch channel details for ${id}: HTTP ${channelRes.status}`)
-        const errorText = awaitchannelRes.text():
+        const errorText = awaitchannelRes.text();
         continue;
       }
       const channelData = await channelRes.json();
