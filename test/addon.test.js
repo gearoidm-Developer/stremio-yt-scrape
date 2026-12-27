@@ -73,7 +73,7 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.videos.length, 1);
   assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz789`);
   const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}xyz789` });
-  assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz789', title: 'The Why Files episode', name: 'YouTube' }]);
+  assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz789', title: 'YouTube video', name: 'YouTube' }]);
 });
 
 test('recent uploads from both channels resolve to the correct playable video', async () => {
@@ -81,7 +81,7 @@ test('recent uploads from both channels resolve to the correct playable video', 
   const result = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}xyz789` });
   assert.equal(result.meta.name, 'The Why Files episode');
   const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}xyz789` });
-  assert.deepEqual(stream.streams, [{ ytId: 'xyz789', title: 'The Why Files episode', name: 'YouTube' }]);
+  assert.deepEqual(stream.streams, [{ ytId: 'xyz789', title: 'YouTube video', name: 'YouTube' }]);
 });
 
 test('live and upcoming items resolve metadata and stream identifiers', async () => {
@@ -89,7 +89,7 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
   const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live001` });
   assert.equal(liveMeta.meta.name, '🔴 LIVE · United Stand live now');
   const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001` });
-  assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001', title: 'Why Files premiere', name: 'YouTube' }]);
+  assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001', title: 'YouTube video', name: 'YouTube' }]);
 });
 
 
@@ -201,6 +201,8 @@ test('live lookup can derive broadcasts from upload playlist entries without sea
     assert.equal(calls.some(call => call.resource === 'search'), false);
     assert.ok(calls.some(call => call.resource === 'playlistItems'));
     assert.ok(calls.some(call => call.resource === 'videos'));
+    assert.equal(calls.some(call => call.resource === 'playlists'), false);
+    assert.equal(calls.length, 3);
   } finally {
     global.fetch = originalFetch;
   }
