@@ -7,7 +7,7 @@ const channelIds =
 
 async function fetchYouTubeFeeds() {
   const metas = [];
-  const apiKey = process.env.YOUTUBE_V3;
+  const apiKey = process.env.YOUTUBEV3;
 
   for (const id of channelIds) {
     try {
