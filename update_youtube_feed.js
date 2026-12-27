@@ -1,5 +1,7 @@
+const fs = require('fs');
+
 const channelIds = [
-  'UCMmVPVb0BwSIOWVeDwlPocQ' // Replace with your target channel IDs
+  'UCMmVpVB0BwSIOWVedWlPocQ' // Replace with your target channel IDs
 ];
 
 async function fetchYouTubeFeeds() {
@@ -16,8 +18,8 @@ async function fetchYouTubeFeeds() {
 
       while ((entryMatch = entryRegex.exec(xml)) !== null) {
         const entry = entryMatch[1];
-        
-        const titleMatch = entry.match(/<title>(.*?)<\/title>/);
+
+        const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
         const linkMatch = entry.match(/<yt:videoId>(.*?)<\/yt:videoId>/);
 
         if (titleMatch && linkMatch) {
@@ -41,8 +43,8 @@ async function fetchYouTubeFeeds() {
     }
   }
 
-  return JSON.stringify({ metas }, null, 2);
+  const output = JSON.stringify({ metas }, null, 2);
+  fs.writeFileSync('youtube_feed.json', output);
 }
 
-// Log output to be saved as your JSON file
-fetchYouTubeFeeds().then(data => console.log(data));
+fetchYouTubeFeeds();
