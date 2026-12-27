@@ -159,6 +159,52 @@ test('valid YouTube IDs remain playable when live and channel lookups fail', asy
   assert.equal(meta.meta.behaviorHints.defaultVideoId, 'abcdefghijk');
 });
 
+test("Today's Uploads cold request stays below the Worker subrequest ceiling", async () => {
+  const { createYouTubeClient } = require('../youtube');
+  const originalFetch = global.fetch;
+  const calls = [];
+  let playlistBatch = 0;
+  global.fetch = async url => {
+    const parsed = new URL(url);
+    const resource = parsed.pathname.split('/').pop();
+    calls.push({ resource, params: parsed.searchParams });
+    let items = [];
+    if (resource === 'channels') {
+      items = channels.map(channel => ({
+        id: channel.id,
+        snippet: { title: channel.name },
+        contentDetails: { relatedPlaylists: { uploads: `uploads-${channel.id}` } }
+      }));
+    } else if (resource === 'playlistItems') {
+      const batch = ++playlistBatch;
+      items = Array.from({ length: 20 }, (_, index) => {
+        const videoId = `vid${String(batch * 20 + index).padStart(8, '0')}`;
+        return {
+          contentDetails: { videoId, videoPublishedAt: '2026-12-27T10:00:00Z' },
+          snippet: { title: `Upload ${videoId}`, publishedAt: '2026-12-27T10:00:00Z', resourceId: { videoId } }
+        };
+      });
+    }
+    return new Response(JSON.stringify({ items }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const client = createYouTubeClient('test-key');
+    const handlers = createHandlers({
+      channels,
+      getChannelData: client.getChannelData,
+      getLiveUpcoming: client.getLiveUpcoming,
+      now: () => new Date('2026-12-27T12:00:00.000Z')
+    });
+    await handlers.catalogHandler({ type: 'movie', id: 'youtube_todays_uploads' });
+    assert.equal(calls.filter(call => call.resource === 'channels').length, 1);
+    assert.equal(calls.filter(call => call.resource === 'playlistItems').length, 32);
+    assert.equal(calls.filter(call => call.resource === 'videos').length, 7);
+    assert.equal(calls.length, 40);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('live monitor batches channel discovery and limits candidates to 20 per channel', async () => {
   const { createYouTubeClient } = require('../youtube');
   const originalFetch = global.fetch;
