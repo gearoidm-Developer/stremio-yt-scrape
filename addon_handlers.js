@@ -171,7 +171,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       };
     }
 
-    if (args.type === 'movie' && typeof args.id === 'string' && args.id.startsWith(VIDEO_PREFIX)) {
+    if (args.type === 'movie' && parseVideoResourceId(args.id)) {
       const parsedVideo = parseVideoResourceId(args.id);
       if (!parsedVideo?.videoId) return { meta: null };
       const { videoId, channelId } = parsedVideo;
@@ -230,8 +230,9 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
   }
 
   async function streamHandler(args = {}) {
-    if (!['movie', 'channel'].includes(args.type) || typeof args.id !== 'string' || !args.id.startsWith(VIDEO_PREFIX)) return { streams: [] };
-    const videoId = args.id.slice(VIDEO_PREFIX.length);
+    if (!['movie', 'channel'].includes(args.type)) return { streams: [] };
+    const parsedVideo = parseVideoResourceId(args.id);
+    const videoId = parsedVideo?.videoId;
     if (!videoId) return { streams: [] };
     // Stremio's YouTube resolver only needs the canonical 11-character video ID.
     // Avoid re-querying every channel and the live index during playback: the catalog
