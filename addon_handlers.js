@@ -21,6 +21,10 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
   const enabledChannels = channels.filter(channel => channel.enabled && channel.browseEnabled);
   const channelBySlug = new Map(enabledChannels.map(channel => [channel.slug, channel]));
 
+  function videoStream(video) {
+    return [{ ytId: video.id, title: 'YouTube video', name: 'YouTube' }];
+  }
+
   function videoMeta(video, { broadcast = false } = {}) {
     const live = video.status === 'LIVE NOW';
     const statusPrefix = broadcast ? (live ? '🔴 LIVE · ' : video.status === 'UPCOMING' ? '🟡 UPCOMING · ' : '') : '';
@@ -139,7 +143,10 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
             title: video.title,
             released: video.publishedAt || undefined,
             thumbnail: video.thumbnail || undefined,
-            overview: video.description || undefined
+            overview: video.description || undefined,
+            // Embed the same YouTube stream descriptor used by the stream handler.
+            // This lets clients consume playback directly from the channel metadata.
+            streams: videoStream(video)
           }))
         }
       };
@@ -153,7 +160,16 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
           const data = await getChannelData(channel, { includePlaylists: false });
           const video = (data.videos || []).find(item => item.id === videoId);
           if (video) {
-            return { meta: { ...videoMeta(video), background: video.thumbnail || undefined, website: video.url, behaviorHints: { defaultVideoId: videoId } } };
+            return { meta: {
+            ...videoMeta(video),
+            background: video.thumbnail || undefined,
+            website: video.url,
+            // Movie metadata normally implies one video with the same ID as the
+            // meta item. Supplying its stream explicitly avoids relying only on
+            // a follow-up stream-resource lookup on clients with limited support.
+            videos: [{ id: args.id, title: video.title, released: video.publishedAt || undefined, thumbnail: video.thumbnail || undefined, overview: video.description || undefined, streams: videoStream(video) }],
+            behaviorHints: { defaultVideoId: videoId }
+          } };
           }
         } catch (error) {
           console.warn(`Video metadata lookup failed for ${channel.name}: ${error.message}`);
@@ -170,7 +186,14 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
       }
       // Preserve the playable YouTube identifier even if metadata APIs temporarily fail.
       if (/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
-        return { meta: { id: args.id, type: 'movie', name: 'YouTube video', posterShape: 'landscape', behaviorHints: { defaultVideoId: videoId } } };
+        return { meta: {
+          id: args.id,
+          type: 'movie',
+          name: 'YouTube video',
+          posterShape: 'landscape',
+          videos: [{ id: args.id, title: 'YouTube video', streams: [{ ytId: videoId, title: 'YouTube video', name: 'YouTube' }] }],
+          behaviorHints: { defaultVideoId: videoId }
+        } };
       }
       return { meta: null };
     }
