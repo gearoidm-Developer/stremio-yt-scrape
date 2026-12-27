@@ -1,49 +1,32 @@
 const fs = require('fs');
 
-const channelIds =
-  [
-    'UCMmVpVBOBMS10WvwEDwLPoCQ', // Replace with your target channel IDs
-  ];
+const channelIDs = [
+  'UCMmvVpVB0BMS10WvwEdWLPoCQ', // Replace with your target channel IDs
+];
 
 async function fetchYouTubeFeeds() {
   const metas = [];
-  const apiKey = process.env.YOUTUBEV3;
+  const apiKey = process.env.YOUTUBE3;
 
-  for (const id of channelIds) {
+  for (const id of channelIDs) {
     try {
-      // 1. Get uploads playlist ID for the channel
-          console.log('API key:', apiKey);
-      const channelRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/channels?id=${id}&part=contentDetails&key=${apiKey}`
+      console.log('API key:', apiKey);
+      const searchRes = await fetch(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${id}&type=video&order=date&maxResults=50&key=${apiKey}`
       );
-      if (!channelRes.ok) {
-        console.error(`Failed to fetch channel details for ${id}: HTTP ${channelRes.status}`)
-        const errorText = await channelRes.text();
-        continue;
-      }
-      const channelData = await channelRes.json();
-      const uploadsPlaylistId = channelData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
 
-      if (!uploadsPlaylistId) {
-        console.error(`No uploads playlist found for channel ${id}`);
+      if (!searchRes.ok) {
+        console.error(`Failed to fetch search results for ${id}: HTTP ${searchRes.status}`);
+        const errorText = await searchRes.text();
         continue;
       }
 
-      // 2. Fetch recent videos from the uploads playlist
-      const playlistRes = await fetch(
-        `https://www.googleapis.com/youtube/v3/playlistItems?playlistId=${uploadsPlaylistId}&part=snippet&maxResults=10&key=${apiKey}`
-      );
-      if (!playlistRes.ok) {
-        console.error(`Failed to fetch playlist items for ${id}: HTTP ${playlistRes.status}`);
-        const errorText = await playlistRes.text();
-        continue;
-      }
-      const playlistData = await playlistRes.json();
-      const items = playlistData.items || [];
-        console.log(JSOM.stringify(playlistData, null, 2));
+      const searchData = await searchRes.json();
+      const items = searchData.items || [];
+
       for (const item of items) {
         const snippet = item.snippet;
-        const videoId = snippet?.resourceId?.videoId;
+        const videoId = item.id?.videoId;
         const videoTitle = snippet?.title;
 
         if (videoTitle && videoId) {
