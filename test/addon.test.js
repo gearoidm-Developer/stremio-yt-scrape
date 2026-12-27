@@ -48,6 +48,7 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas.length, 2);
   assert.equal(result.metas.some(meta => meta.id === `${VIDEO_PREFIX}nextweek001`), false);
   assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
+  assert.equal(result.metas[0].name.includes('United Stand live now'), true);
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live0000001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001000001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
@@ -62,6 +63,7 @@ test('YouTube Channels is one channel catalogue, not one catalogue per channel',
   assert.equal(result.metas.length, 16);
   assert.deepEqual(result.metas.slice(0, 2).map(meta => meta.id), [`${CHANNEL_PREFIX}the-united-stand`, `${CHANNEL_PREFIX}the-why-files`]);
   assert.ok(result.metas.every(meta => meta.type === 'channel'));
+  assert.deepEqual(result.metas.slice(0, 2).map(meta => meta.name), ['The United Stand', 'The Why Files']);
 });
 
 test('channel detail includes description, playlist links and recent upload videos', async () => {
@@ -72,6 +74,7 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.links.some(link => link.category === 'Playlists'), true);
   assert.equal(result.meta.videos.length, 1);
   assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz78900001`);
+  assert.equal(result.meta.videos[0].title, 'The Why Files episode');
   const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}xyz78900001` });
   assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
 });
@@ -115,6 +118,7 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
     getLiveUpcoming: async () => broadcasts
   });
   const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_todays_uploads' });
+  assert.ok(result.metas.every(meta => typeof meta.name === 'string' && meta.name.length > 0));
   assert.deepEqual(result.metas.map(meta => meta.id), [
     `${VIDEO_PREFIX}today-later`,
     `${VIDEO_PREFIX}todaywhy001`,
