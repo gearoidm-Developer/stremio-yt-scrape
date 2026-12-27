@@ -118,7 +118,7 @@ test("Today's Uploads aggregates only videos published on the Dublin calendar da
   ]);
 });
 
-test('Today's Uploads remains available when an individual channel feed fails', async () => {
+test("Today's Uploads remains available when an individual channel feed fails", async () => {
   const handlers = createHandlers({
     channels,
     now: () => new Date('2026-12-27T12:00:00.000Z'),
