@@ -12,9 +12,9 @@ function buildInterface(env) {
   });
   const addon = new addonBuilder({
     id: 'com.gearoidm.youtubechannels',
-    version: '0.3.0',
-    name: 'YouTube Channels',
-    description: 'Browse live broadcasts, upcoming streams, YouTube channels and their uploads.',
+    version: '0.4.0',
+    name: 'YouTube',
+    description: 'Browse live broadcasts, scheduled streams, YouTube channels and their uploads.',
     resources: [
       { name: 'catalog', types: ['movie', 'channel'] },
       { name: 'meta', types: ['movie', 'channel'], idPrefixes: ['ytvideo:', 'ytchannel:'] },
@@ -23,8 +23,8 @@ function buildInterface(env) {
     types: ['movie', 'channel'],
     idPrefixes: ['ytvideo:', 'ytchannel:'],
     catalogs: [
-      { type: 'movie', id: 'youtube_live_upcoming', name: 'Live & Upcoming' },
-      { type: 'channel', id: 'youtube_channels', name: 'YouTube Channels' }
+      { type: 'movie', id: 'youtube_live_upcoming', name: 'YouTube - Live / Scheduled' },
+      { type: 'channel', id: 'youtube_channels', name: 'YouTube - Channels' }
     ]
   });
   const handlers = createHandlers({
