@@ -1,5 +1,5 @@
 const { addonBuilder, serveHTTP } = require('stremio-addon-sdk');
-const { getChannelData, getLiveUpcoming } = require('./youtube');
+const { createYouTubeClient } = require('./youtube');
 const { createHandlers } = require('./addon_handlers');
 const registry = require('./channel_registry.json');
 
@@ -8,15 +8,20 @@ if (!channels.some(channel => channel.enabled && channel.browseEnabled)) {
   throw new Error('No enabled browse channels are configured.');
 }
 
+const youtube = createYouTubeClient(process.env.YOUTUBEV3, {
+  cacheTtlMs: Number(process.env.YOUTUBE_CACHE_TTL_MS || 3600000),
+  liveCacheTtlMs: Number(process.env.YOUTUBE_LIVE_CACHE_TTL_MS || 3600000)
+});
+
 const addon = new addonBuilder({
   id: 'com.gearoidm.youtubechannels',
-  version: '0.2.0',
+  version: '0.3.0',
   name: 'YouTube Channels',
   description: 'Browse live broadcasts, upcoming streams, YouTube channels and their uploads.',
   resources: [
     { name: 'catalog', types: ['movie', 'channel'] },
     { name: 'meta', types: ['movie', 'channel'], idPrefixes: ['ytvideo:', 'ytchannel:'] },
-    { name: 'stream', types: ['movie'], idPrefixes: ['ytvideo:'] }
+    { name: 'stream', types: ['movie', 'channel'], idPrefixes: ['ytvideo:'] }
   ],
   types: ['movie', 'channel'],
   idPrefixes: ['ytvideo:', 'ytchannel:'],
@@ -26,7 +31,11 @@ const addon = new addonBuilder({
   ]
 });
 
-const handlers = createHandlers({ channels, getChannelData, getLiveUpcoming });
+const handlers = createHandlers({
+  channels,
+  getChannelData: youtube.getChannelData,
+  getLiveUpcoming: youtube.getLiveUpcoming
+});
 addon.defineCatalogHandler(handlers.catalogHandler);
 addon.defineMetaHandler(handlers.metaHandler);
 addon.defineStreamHandler(handlers.streamHandler);
