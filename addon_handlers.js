@@ -191,7 +191,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
             // meta item. Supplying its stream explicitly avoids relying only on
             // a follow-up stream-resource lookup on clients with limited support.
             videos: [{ id: args.id, title: video.title, released: video.publishedAt || undefined, thumbnail: video.thumbnail || undefined, overview: video.description || undefined, streams: videoStream(video) }],
-            behaviorHints: { defaultVideoId: videoId }
+            behaviorHints: { defaultVideoId: args.id }
           } };
           }
         } catch (error) {
@@ -207,7 +207,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
             background: broadcast.thumbnail || undefined,
             website: broadcast.url,
             videos: [{ id: args.id, title: broadcast.title, released: broadcast.publishedAt || undefined, thumbnail: broadcast.thumbnail || undefined, overview: broadcast.description || undefined, streams: videoStream(broadcast) }],
-            behaviorHints: { defaultVideoId: videoId }
+            behaviorHints: { defaultVideoId: args.id }
           } };
         }
       } catch (error) {
@@ -221,7 +221,7 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBa
           name: 'YouTube video',
           posterShape: 'landscape',
           videos: [{ id: args.id, title: 'YouTube video', streams: [{ ytId: videoId, title: 'YouTube video', name: 'YouTube' }] }],
-          behaviorHints: { defaultVideoId: videoId }
+          behaviorHints: { defaultVideoId: args.id }
         } };
       }
       return { meta: null };
