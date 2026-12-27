@@ -11,6 +11,19 @@ function dublinDateKey(value) {
   return `${fields.year}-${fields.month}-${fields.day}`;
 }
 
+
+function dublinWeekRange(value) {
+  const key = dublinDateKey(value);
+  if (!key) return null;
+  const parts = key.split('-').map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  const start = date.toISOString().slice(0, 10);
+  date.setUTCDate(date.getUTCDate() + 6);
+  return { start, end: date.toISOString().slice(0, 10) };
+}
+
 function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () => new Date() }) {
   if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('At least one channel is required.');
   if (typeof getChannelData !== 'function' || typeof getLiveUpcoming !== 'function') {
@@ -43,14 +56,25 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
 
   async function catalogHandler(args = {}) {
     if (args.type === 'movie' && args.id === 'youtube_live_upcoming') {
+      const range = dublinWeekRange(now());
       const broadcasts = await getLiveUpcoming(channels);
-      return { metas: broadcasts.map(video => videoMeta(video, { broadcast: true })) };
+      const filtered = broadcasts.filter(video => {
+        if (video.status === 'LIVE NOW') return true;
+        if (video.status !== 'UPCOMING' || !video.scheduledStartTime || !range) return false;
+        const scheduled = dublinDateKey(video.scheduledStartTime);
+        return scheduled >= range.start && scheduled <= range.end;
+      });
+      return { metas: filtered.map(video => videoMeta(video, { broadcast: true })) };
     }
     if (args.type === 'movie' && args.id === 'youtube_todays_uploads') {
       const today = dublinDateKey(now());
-      const channelFeeds = await Promise.all(enabledChannels.map(channel => getChannelData(channel)));
+      const [channelFeeds, broadcasts] = await Promise.all([
+        Promise.all(enabledChannels.map(channel => getChannelData(channel))),
+        getLiveUpcoming(channels)
+      ]);
+      const activeIds = new Set(broadcasts.filter(video => video.status === 'LIVE NOW').map(video => video.id));
       const uploads = channelFeeds.flatMap(data => data.videos || [])
-        .filter(video => dublinDateKey(video.publishedAt) === today)
+        .filter(video => dublinDateKey(video.publishedAt) === today && !activeIds.has(video.id))
         .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
       const unique = [...new Map(uploads.map(video => [video.id, video])).values()];
       return { metas: unique.map(video => videoMeta(video)) };
@@ -147,4 +171,4 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
   return { catalogHandler, metaHandler, streamHandler };
 }
 
-module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey };
+module.exports = { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX, dublinDateKey, dublinWeekRange };
