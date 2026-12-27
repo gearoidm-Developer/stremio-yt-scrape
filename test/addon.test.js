@@ -51,8 +51,10 @@ test('Live & Scheduled includes active streams and scheduled items within 48 hou
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
   assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
-  assert.equal(result.metas[0].poster, broadcasts[0].thumbnail);
-  assert.equal(result.metas[1].poster, broadcasts[1].thumbnail);
+  assert.match(result.metas[0].poster, /^https:\/\/staging\.example\.workers\.dev\/cdn-cgi\/image\/format=jpeg/);
+  assert.match(result.metas[0].poster, /badge-live\.svg/);
+  assert.match(result.metas[1].poster, /badge-upcoming\.svg/);
+  assert.match(result.metas[1].poster, /i\.ytimg\.com/);
   assert.equal(handlers.counts().liveCalls, 1);
 });
 
