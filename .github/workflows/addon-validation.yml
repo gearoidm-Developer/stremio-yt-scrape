@@ -44,7 +44,17 @@ jobs:
           test -s manifest.json || { cat addon.log; exit 1; }
       - name: Validate Stremio manifest
         run: |
-          node -e "const m=require('./manifest.json'); if(m.id!=='com.gearoidm.youtubechannels') throw new Error('Unexpected add-on ID'); if(!Array.isArray(m.resources) || !m.resources.includes('catalog') || !m.resources.includes('meta') || !m.resources.includes('stream')) throw new Error('Missing required resources'); if(!Array.isArray(m.catalogs) || !m.catalogs.some(c=>c.id==='united_stand_latest')) throw new Error('Expected catalogue missing'); console.log('Manifest validated:', m.id);"
+          node - <<'NODE'
+          const m = require('./manifest.json');
+          if (m.id !== 'com.gearoidm.youtubechannels') throw new Error('Unexpected add-on ID');
+          for (const resource of ['catalog', 'meta', 'stream']) {
+            if (!m.resources.some(item => item === resource || item.name === resource)) throw new Error(`Missing resource: ${resource}`);
+          }
+          if (m.catalogs.length !== 2) throw new Error('Expected exactly two catalogues');
+          if (!m.catalogs.some(c => c.id === 'youtube_live_upcoming' && c.type === 'movie')) throw new Error('Live & Upcoming catalogue missing');
+          if (!m.catalogs.some(c => c.id === 'youtube_channels' && c.type === 'channel')) throw new Error('YouTube Channels catalogue missing');
+          console.log('Validated two-catalogue manifest:', m.catalogs.map(c => c.id).join(', '));
+          NODE
       - name: Stop add-on server
         if: always()
         run: |
