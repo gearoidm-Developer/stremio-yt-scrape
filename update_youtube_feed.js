@@ -1,21 +1,28 @@
 const fs = require('fs');
 const xml2js = require('xml2js');
 
-const channelIDs = [
-  'UCMmVpVB0BWSIOWVedWLPoCQ' // Replace with your target channel IDs
+const channelIds = [
+  'UCMmVpVB0BMSlOWvwEDWLPoCQ' // Replace with your target channel IDs
 ];
 
 async function fetchYouTubeFeeds() {
   const metas = [];
   const parser = new xml2js.Parser({ explicitArray: false });
 
-  for (const id of channelIDs) {
+  for (const id of channelIds) {
     try {
       const response = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; GitHubActions/2.0; +https://github.com/actions)'
         }
       });
+
+      if (!response.ok) {
+        console.error(`Failed to fetch channel ${id}: HTTP ${response.status} - ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('Response body:', errorText.substring(0, 500));
+        continue;
+      }
 
       const xml = await response.text();
       console.log('--- Raw XML Start ---');
@@ -43,11 +50,11 @@ async function fetchYouTubeFeeds() {
         }
       }
     } catch (err) {
-      console.error(`Error fetching channel ${id}:`, err);
+      console.error(`Error processing channel ${id}:`, err);
     }
   }
 
-  const output = JSON.stringify({ metas }, null, 2);
+  const output = JSON.stringify(metas, null, 2);
   fs.writeFileSync('youtube_feed.json', output);
 }
 
