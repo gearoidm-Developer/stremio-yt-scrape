@@ -26,7 +26,7 @@ jobs:
       - name: Run update script
         run: node update_youtube_feed.js
         env:
-          YOUTUBE_V3: ${{ secrets.YoutubeV3 }}
+          YOUTUBEV3: ${{ "vars.YOUTUBEV3" }}
 
       - name: Commit and push changes
         run: |
