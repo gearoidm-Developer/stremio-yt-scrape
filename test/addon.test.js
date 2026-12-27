@@ -29,7 +29,8 @@ function makeHandlers() {
   const handlers = createHandlers({
     channels,
     getChannelData: async channel => { feedCalls += 1; return channelData.get(channel.id) || { channel: { id: channel.id, title: channel.name, description: channel.name, url: 'https://youtube.com/channel/' + channel.id }, videos: [], playlists: [] }; },
-    getLiveUpcoming: async () => { liveCalls += 1; return broadcasts; }
+    getLiveUpcoming: async () => { liveCalls += 1; return broadcasts; },
+    now: () => new Date('2026-12-28T12:00:00.000Z')
   });
   return { ...handlers, counts: () => ({ feedCalls, liveCalls }) };
 }
