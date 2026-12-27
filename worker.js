@@ -5,11 +5,29 @@ import registry from './channel_registry.json';
 
 const channels = registry.channels || [];
 
+// Keep one YouTube client per warm Worker isolate. Creating it inside
+// buildInterface() would reset all in-memory caches on every HTTP request.
+let youtubeClient = null;
+let youtubeClientConfig = null;
+
+function getYouTubeClient(env) {
+  const config = [
+    env.YOUTUBEV3 || '',
+    Number(env.YOUTUBE_CACHE_TTL_MS || 1800000),
+    Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 60000)
+  ].join(':');
+  if (!youtubeClient || youtubeClientConfig !== config) {
+    youtubeClient = createYouTubeClient(env.YOUTUBEV3, {
+      cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 1800000),
+      liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 60000)
+    });
+    youtubeClientConfig = config;
+  }
+  return youtubeClient;
+}
+
 function buildInterface(env, origin) {
-  const youtube = createYouTubeClient(env.YOUTUBEV3, {
-    cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 1800000),
-    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 60000)
-  });
+  const youtube = getYouTubeClient(env);
   const addon = new addonBuilder({
     id: 'com.gearoidm.youtubechannels',
     version: '0.4.0',
