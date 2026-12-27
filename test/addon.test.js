@@ -46,7 +46,7 @@ test('Live & Upcoming is one cross-channel movie catalogue', async () => {
   assert.equal(result.metas[0].name.startsWith('🔴 LIVE · '), true);
   assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
   assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
-  assert.equal(result.metas[1].releaseInfo.startsWith('Scheduled'), true);
+  assert.equal(result.metas[1].releaseInfo.startsWith('UPCOMING'), true);
   assert.equal(handlers.counts().liveCalls, 1);
 });
 
@@ -87,7 +87,7 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
 });
 
 
-test('Today's Uploads aggregates only videos published on the Dublin calendar day, newest first', async () => {
+test("Today's Uploads aggregates only videos published on the Dublin calendar day, newest first", async () => {
   const today = new Date('2026-12-27T12:00:00.000Z');
   const handlers = createHandlers({
     channels,
