@@ -1,120 +1,93 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const registry = require('../channel_registry.json');
-const { createHandlers } = require('../addon_handlers');
+const { createHandlers, VIDEO_PREFIX, CHANNEL_PREFIX } = require('../addon_handlers');
 
-const channel = { ...registry.channels[0], maxVideos: 2 };
-const videos = [
-  {
-    id: 'abc123',
-    title: 'Latest United Stand video',
-    description: 'A sample description',
-    publishedAt: '2026-12-26T18:30:00.000Z',
-    thumbnail: 'https://img.example/abc123.jpg',
-    url: 'https://www.youtube.com/watch?v=abc123'
-  },
-  {
-    id: 'def456',
-    title: 'Previous United Stand video',
-    description: 'Another description',
-    publishedAt: '2026-12-25T12:00:00.000Z',
-    thumbnail: 'https://img.example/def456.jpg',
-    url: 'https://www.youtube.com/watch?v=def456'
-  },
-  {
-    id: 'ghi789',
-    title: 'Older video',
-    description: '',
-    publishedAt: null,
-    thumbnail: null,
-    url: 'https://www.youtube.com/watch?v=ghi789'
-  }
+const channels = registry.channels;
+const united = channels[0];
+const whyFiles = channels[1];
+const unitedVideos = [
+  { id: 'abc123', title: 'Latest United Stand video', description: 'United update', publishedAt: '2026-12-26T18:30:00.000Z', thumbnail: 'https://img.example/abc123.jpg', url: 'https://www.youtube.com/watch?v=abc123' },
+  { id: 'def456', title: 'Previous United Stand video', description: 'Previous update', publishedAt: '2026-12-25T12:00:00.000Z', thumbnail: 'https://img.example/def456.jpg', url: 'https://www.youtube.com/watch?v=def456' }
+];
+const whyFilesVideos = [
+  { id: 'xyz789', title: 'The Why Files episode', description: 'A mystery', publishedAt: '2026-12-24T12:00:00.000Z', thumbnail: 'https://img.example/xyz789.jpg', url: 'https://www.youtube.com/watch?v=xyz789' }
+];
+const channelData = new Map([
+  [united.id, { channel: { id: united.id, title: united.name, description: 'United channel', url: 'https://youtube.com/@theunitedstand' }, videos: unitedVideos, playlists: [{ id: 'pl1', title: 'United playlists', itemCount: 4, url: 'https://www.youtube.com/playlist?list=pl1' }] }],
+  [whyFiles.id, { channel: { id: whyFiles.id, title: whyFiles.name, description: 'Mystery channel', url: 'https://youtube.com/@thewhyfiles' }, videos: whyFilesVideos, playlists: [{ id: 'pl2', title: 'Why Files playlists', itemCount: 8, url: 'https://www.youtube.com/playlist?list=pl2' }] }]
+]);
+const broadcasts = [
+  { id: 'live001', title: 'United Stand live now', status: 'LIVE NOW', channelId: united.id, channelTitle: united.name, thumbnail: 'https://img.example/live.jpg', url: 'https://youtube.com/watch?v=live001' },
+  { id: 'up001', title: 'Why Files premiere', status: 'UPCOMING', channelId: whyFiles.id, channelTitle: whyFiles.name, scheduledStartTime: '2026-12-28T19:00:00.000Z', thumbnail: 'https://img.example/up.jpg', url: 'https://youtube.com/watch?v=up001' }
 ];
 
-function makeHandlers(feed = { videos }) {
-  let calls = 0;
+function makeHandlers() {
+  let feedCalls = 0;
+  let liveCalls = 0;
   const handlers = createHandlers({
-    channel,
-    getChannelFeed: async () => {
-      calls += 1;
-      return feed;
-    }
+    channels,
+    getChannelData: async channel => { feedCalls += 1; return channelData.get(channel.id); },
+    getLiveUpcoming: async () => { liveCalls += 1; return broadcasts; }
   });
-  return { ...handlers, getFeedCallCount: () => calls };
+  return { ...handlers, counts: () => ({ feedCalls, liveCalls }) };
 }
 
-test('registry starts with The United Stand only', () => {
-  assert.equal(registry.channels.length, 1);
-  assert.equal(registry.channels[0].name, 'The United Stand');
-  assert.equal(registry.channels[0].id, 'UCMmVPVb0BwSIOWVeDwlPocQ');
+test('registry contains exactly the two requested enabled channels', () => {
+  assert.equal(channels.length, 2);
+  assert.deepEqual(channels.map(channel => channel.name), ['The United Stand', 'The Why Files']);
+  assert.ok(channels.every(channel => channel.enabled && channel.browseEnabled && channel.monitorLive));
 });
 
-test('channel has independent browse and live monitoring switches', () => {
-  const configuredChannel = registry.channels[0];
-  assert.equal(typeof configuredChannel.browseEnabled, 'boolean');
-  assert.equal(typeof configuredChannel.monitorLive, 'boolean');
-  assert.equal(typeof configuredChannel.priority, 'number');
-});
-
-test('catalogue returns correctly shaped previews and respects maxVideos', async () => {
+test('Live & Upcoming is one cross-channel movie catalogue', async () => {
   const handlers = makeHandlers();
-  const result = await handlers.catalogHandler({ type: 'movie', id: channel.catalogId });
+  const result = await handlers.catalogHandler({ type: 'movie', id: 'youtube_live_upcoming' });
   assert.equal(result.metas.length, 2);
-  assert.equal(result.metas[0].id, 'ustand:abc123');
-  assert.equal(result.metas[0].type, 'movie');
-  assert.equal(result.metas[0].name, 'Latest United Stand video');
-  assert.equal(result.metas[0].poster, 'https://img.example/abc123.jpg');
-  assert.equal(result.metas[0].releaseInfo, '2026-12-26');
-  assert.equal(handlers.getFeedCallCount(), 1);
+  assert.equal(result.metas[0].id, `${VIDEO_PREFIX}live001`);
+  assert.equal(result.metas[1].id, `${VIDEO_PREFIX}up001`);
+  assert.equal(result.metas[1].releaseInfo.startsWith('Scheduled'), true);
+  assert.equal(handlers.counts().liveCalls, 1);
 });
 
-test('unknown catalogue is empty and does not fetch the feed', async () => {
+test('YouTube Channels is one channel catalogue, not one catalogue per channel', async () => {
   const handlers = makeHandlers();
-  assert.deepEqual(await handlers.catalogHandler({ type: 'movie', id: 'wrong-catalogue' }), { metas: [] });
-  assert.deepEqual(await handlers.catalogHandler({ type: 'series', id: channel.catalogId }), { metas: [] });
-  assert.equal(handlers.getFeedCallCount(), 0);
+  const result = await handlers.catalogHandler({ type: 'channel', id: 'youtube_channels' });
+  assert.equal(result.metas.length, 2);
+  assert.deepEqual(result.metas.map(meta => meta.id), [`${CHANNEL_PREFIX}the-united-stand`, `${CHANNEL_PREFIX}the-why-files`]);
+  assert.ok(result.metas.every(meta => meta.type === 'channel'));
 });
 
-test('metadata handler returns the selected video metadata', async () => {
+test('channel detail includes description, playlist links and recent upload videos', async () => {
   const handlers = makeHandlers();
-  const result = await handlers.metaHandler({ type: 'movie', id: 'ustand:abc123' });
-  assert.equal(result.meta.id, 'ustand:abc123');
-  assert.equal(result.meta.name, 'Latest United Stand video');
-  assert.equal(result.meta.background, 'https://img.example/abc123.jpg');
-  assert.equal(result.meta.website, 'https://www.youtube.com/watch?v=abc123');
-  assert.equal(result.meta.behaviorHints.defaultVideoId, 'abc123');
+  const result = await handlers.metaHandler({ type: 'channel', id: `${CHANNEL_PREFIX}the-why-files` });
+  assert.equal(result.meta.name, 'The Why Files');
+  assert.equal(result.meta.description, 'Mystery channel');
+  assert.equal(result.meta.links.some(link => link.category === 'Playlists'), true);
+  assert.equal(result.meta.videos.length, 1);
+  assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz789`);
 });
 
-test('unknown and malformed metadata requests safely return null', async () => {
+test('recent uploads from both channels resolve to the correct playable video', async () => {
   const handlers = makeHandlers();
-  for (const args of [
-    { type: 'movie', id: 'ustand:missing' },
-    { type: 'movie' },
-    { type: 'movie', id: 42 },
-    { type: 'series', id: 'ustand:abc123' },
-    {}
-  ]) {
-    assert.deepEqual(await handlers.metaHandler(args), { meta: null });
-  }
+  const result = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}xyz789` });
+  assert.equal(result.meta.name, 'The Why Files episode');
+  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}xyz789` });
+  assert.deepEqual(stream.streams, [{ ytId: 'xyz789', title: 'The Why Files episode', name: 'YouTube' }]);
 });
 
-test('stream handler returns the YouTube stream identifier for a known video', async () => {
+test('live and upcoming items resolve metadata and stream identifiers', async () => {
   const handlers = makeHandlers();
-  const result = await handlers.streamHandler({ type: 'movie', id: 'ustand:abc123' });
-  assert.deepEqual(result, {
-    streams: [{ ytId: 'abc123', title: 'Latest United Stand video', name: 'YouTube' }]
-  });
+  const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live001` });
+  assert.equal(liveMeta.meta.name, 'United Stand live now');
+  const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001` });
+  assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001', title: 'Why Files premiere', name: 'YouTube' }]);
 });
 
-test('unknown and malformed stream requests safely return no streams', async () => {
+test('unknown catalogues, channels and malformed IDs safely return empty results', async () => {
   const handlers = makeHandlers();
-  for (const args of [
-    { type: 'movie', id: 'ustand:missing' },
-    { type: 'movie' },
-    { type: 'movie', id: 42 },
-    { type: 'series', id: 'ustand:abc123' },
-    {}
-  ]) {
-    assert.deepEqual(await handlers.streamHandler(args), { streams: [] });
-  }
+  assert.deepEqual(await handlers.catalogHandler({ type: 'movie', id: 'unknown' }), { metas: [] });
+  assert.deepEqual(await handlers.catalogHandler({ type: 'channel', id: 'unknown' }), { metas: [] });
+  assert.deepEqual(await handlers.metaHandler({ type: 'channel', id: `${CHANNEL_PREFIX}missing` }), { meta: null });
+  assert.deepEqual(await handlers.metaHandler({ type: 'movie', id: 42 }), { meta: null });
+  assert.deepEqual(await handlers.streamHandler({ type: 'movie', id: 'ytvideo:' }), { streams: [] });
 });
