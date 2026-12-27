@@ -35,8 +35,8 @@ function buildInterface(env, origin) {
     description: 'Browse live broadcasts, scheduled streams, YouTube channels and their uploads.',
     resources: [
       { name: 'catalog', types: ['movie', 'channel'] },
-      { name: 'meta', types: ['movie', 'channel'], idPrefixes: ['ytvideo:', 'ytchannel:'] },
-      { name: 'stream', types: ['movie', 'channel'], idPrefixes: ['ytvideo:'] }
+      { name: 'meta', types: ['movie', 'channel'], idPrefixes: ['yt_id:', 'ytvideo:', 'ytchannel:'] },
+      { name: 'stream', types: ['movie', 'channel'], idPrefixes: ['yt_id:', 'ytvideo:'] }
     ],
     types: ['movie', 'channel'],
     idPrefixes: ['ytvideo:', 'ytchannel:'],
