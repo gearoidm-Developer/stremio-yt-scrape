@@ -24,7 +24,7 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
     return thumbnails.maxres?.url || thumbnails.standard?.url || thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || null;
   }
 
-  async function fetchChannelData(channel) {
+  async function fetchChannelData(channel, { includePlaylists = true } = {}) {
     const channelResponse = await youtubeGet('channels', {
       part: 'snippet,contentDetails,statistics',
       id: channel.id,
@@ -40,11 +40,11 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
         playlistId: uploadsPlaylistId,
         maxResults: channel.maxVideos || 50
       }) : Promise.resolve({ items: [] }),
-      youtubeGet('playlists', {
+      includePlaylists ? youtubeGet('playlists', {
         part: 'snippet,contentDetails',
         channelId: channel.id,
         maxResults: 50
-      })
+      }) : Promise.resolve({ items: [] })
     ]);
 
     const videos = (uploadsResponse.items || []).map(entry => {
@@ -89,15 +89,18 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
     };
   }
 
-  async function getChannelData(channel, { forceRefresh = false } = {}) {
-    const cached = channelCache.get(channel.id);
+  async function getChannelData(channel, { forceRefresh = false, includePlaylists = true } = {}) {
+    // Keep the light uploads cache separate from full channel-detail data.
+    // Catalogue and playback lookups do not need the extra playlists.list request.
+    const cacheKey = `${channel.id}:${includePlaylists ? 'full' : 'uploads'}`;
+    const cached = channelCache.get(cacheKey);
     if (!forceRefresh && cached?.value && Date.now() - cached.cachedAt < cacheTtlMs) return cached.value;
     if (cached?.inFlight) return cached.inFlight;
 
     const entry = cached || { value: null, cachedAt: 0, inFlight: null };
     entry.inFlight = (async () => {
       try {
-        const fresh = await fetchChannelData(channel);
+        const fresh = await fetchChannelData(channel, { includePlaylists });
         entry.value = fresh;
         entry.cachedAt = Date.now();
         return fresh;
@@ -111,7 +114,7 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
         entry.inFlight = null;
       }
     })();
-    channelCache.set(channel.id, entry);
+    channelCache.set(cacheKey, entry);
     return entry.inFlight;
   }
 
@@ -121,14 +124,17 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
     const eligible = channels.filter(channel => channel.enabled && channel.monitorLive);
     const channelData = await Promise.all(eligible.map(async channel => {
       try {
-        return { channel, data: await getChannelData(channel) };
+        return { channel, data: await getChannelData(channel, { includePlaylists: false }) };
       } catch (error) {
         console.warn(`Live feed lookup failed for ${channel.name} (${channel.id}): ${error.message}`);
         return { channel, data: null };
       }
     }));
+    // Recent broadcasts are normally among the newest uploads. Limit the detail
+    // lookup to the newest 20 per channel so a 16-channel catalogue stays safely
+    // below Cloudflare's per-invocation subrequest ceiling.
     const candidates = channelData.flatMap(({ channel, data }) =>
-      (data?.videos || []).map(video => ({ ...video, channelId: channel.id, channelTitle: data.channel?.title || channel.name }))
+      (data?.videos || []).slice(0, 20).map(video => ({ ...video, channelId: channel.id, channelTitle: data.channel?.title || channel.name }))
     );
     const byId = new Map(candidates.map(video => [video.id, video]));
     const ids = [...byId.keys()];
