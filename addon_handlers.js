@@ -12,7 +12,7 @@ function dublinDateKey(value) {
 }
 
 
-function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () => new Date() }) {
+function createHandlers({ channels, getChannelData, getLiveUpcoming, thumbnailBaseUrl = '', now = () => new Date() }) {
   if (!Array.isArray(channels) || channels.length === 0) throw new TypeError('At least one channel is required.');
   if (typeof getChannelData !== 'function' || typeof getLiveUpcoming !== 'function') {
     throw new TypeError('getChannelData and getLiveUpcoming must be functions.');
@@ -33,7 +33,9 @@ function createHandlers({ channels, getChannelData, getLiveUpcoming, now = () =>
       id: `${VIDEO_PREFIX}${video.id}`,
       type: 'movie',
       name: `${statusPrefix}${video.title}`,
-      poster: video.thumbnail || undefined,
+      poster: broadcast && thumbnailBaseUrl && video.thumbnail
+        ? `${thumbnailBaseUrl}/thumbnail.svg?${new URLSearchParams({ src: video.thumbnail, status: live ? 'LIVE' : 'UPCOMING', time: video.scheduledStartTime || '' })}`
+        : video.thumbnail || undefined,
       posterShape: 'landscape',
       description: video.description || '',
       releaseInfo: statusInfo,
