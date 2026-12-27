@@ -142,3 +142,47 @@ test('unknown catalogues, channels and malformed IDs safely return empty results
   assert.deepEqual(await handlers.metaHandler({ type: 'movie', id: 42 }), { meta: null });
   assert.deepEqual(await handlers.streamHandler({ type: 'movie', id: 'ytvideo:' }), { streams: [] });
 });
+
+test('valid YouTube IDs remain playable when live and channel lookups fail', async () => {
+  const handlers = createHandlers({
+    channels,
+    getChannelData: async () => { throw new Error('YouTube API unavailable'); },
+    getLiveUpcoming: async () => { throw new Error('YouTube API unavailable'); }
+  });
+  const stream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}abcdefghijk` });
+  assert.deepEqual(stream.streams, [{ ytId: 'abcdefghijk', title: 'YouTube video', name: 'YouTube' }]);
+  const meta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}abcdefghijk` });
+  assert.equal(meta.meta.behaviorHints.defaultVideoId, 'abcdefghijk');
+});
+
+test('live lookup can derive broadcasts from upload playlist entries without search.list', async () => {
+  const { createYouTubeClient } = require('../youtube');
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(url);
+    calls.push({ resource: parsed.pathname.split('/').pop(), params: parsed.searchParams });
+    if (parsed.pathname.endsWith('/videos')) {
+      return new Response(JSON.stringify({ items: [{
+        id: 'live001',
+        snippet: { title: 'Live from playlist', channelId: united.id, channelTitle: united.name, liveBroadcastContent: 'live', thumbnails: {} },
+        liveStreamingDetails: { actualStartTime: '2026-12-27T10:00:00Z' }
+      }]}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error('Unexpected YouTube API resource: ' + parsed.pathname);
+  };
+  try {
+    const client = createYouTubeClient('test-key');
+    client.getChannelData = async channel => ({
+      channel: { id: channel.id, title: channel.name },
+      videos: channel.id === united.id ? [{ id: 'live001', title: 'Live from playlist', publishedAt: '2026-12-27T10:00:00Z' }] : [],
+      playlists: []
+    });
+    const result = await client.fetchLiveUpcoming(channels.slice(0, 2));
+    assert.equal(result.length, 1);
+    assert.equal(result[0].status, 'LIVE NOW');
+    assert.equal(calls.some(call => call.resource === 'search'), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
