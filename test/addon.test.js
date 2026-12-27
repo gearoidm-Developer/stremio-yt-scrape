@@ -75,6 +75,7 @@ test('channel detail includes description, playlist links and recent upload vide
   assert.equal(result.meta.videos.length, 1);
   assert.equal(result.meta.videos[0].id, `${VIDEO_PREFIX}xyz78900001`);
   assert.equal(result.meta.videos[0].title, 'The Why Files episode');
+  assert.deepEqual(result.meta.videos[0].streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
   const embeddedVideoStream = await handlers.streamHandler({ type: 'channel', id: `${VIDEO_PREFIX}xyz78900001` });
   assert.deepEqual(embeddedVideoStream.streams, [{ ytId: 'xyz78900001', title: 'YouTube video', name: 'YouTube' }]);
 });
@@ -91,6 +92,9 @@ test('live and upcoming items resolve metadata and stream identifiers', async ()
   const handlers = makeHandlers();
   const liveMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}live0000001` });
   assert.equal(liveMeta.meta.name, '🔴 LIVE · United Stand live now');
+  assert.deepEqual(liveMeta.meta.videos[0].streams, [{ ytId: 'live0000001', title: 'YouTube video', name: 'YouTube' }]);
+  const upcomingMeta = await handlers.metaHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001000001` });
+  assert.deepEqual(upcomingMeta.meta.videos[0].streams, [{ ytId: 'up001000001', title: 'YouTube video', name: 'YouTube' }]);
   const upcomingStream = await handlers.streamHandler({ type: 'movie', id: `${VIDEO_PREFIX}up001000001` });
   assert.deepEqual(upcomingStream.streams, [{ ytId: 'up001000001', title: 'YouTube video', name: 'YouTube' }]);
 });
