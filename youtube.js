@@ -1,6 +1,6 @@
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
-const CACHE_TTL_MS = 60 * 60 * 1000;
-const LIVE_CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const LIVE_CACHE_TTL_MS = 60 * 1000;
 
 function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs = LIVE_CACHE_TTL_MS } = {}) {
   const channelCache = new Map();
@@ -38,7 +38,7 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
       uploadsPlaylistId ? youtubeGet('playlistItems', {
         part: 'snippet,contentDetails',
         playlistId: uploadsPlaylistId,
-        maxResults: channel.maxVideos || 20
+        maxResults: channel.maxVideos || 50
       }) : Promise.resolve({ items: [] }),
       youtubeGet('playlists', {
         part: 'snippet,contentDetails',
@@ -117,6 +117,7 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
 
   async function fetchLiveUpcoming(channels) {
     const results = await Promise.all(channels.filter(channel => channel.enabled && channel.monitorLive).map(async channel => {
+      try {
       const search = await youtubeGet('search', { part: 'snippet', channelId: channel.id, type: 'video', order: 'date', maxResults: 50 });
       const candidates = search.items || [];
       const ids = [...new Set(candidates.map(result => result.id?.videoId).filter(Boolean))];
@@ -145,6 +146,10 @@ function createYouTubeClient(apiKey, { cacheTtlMs = CACHE_TTL_MS, liveCacheTtlMs
           url: `https://www.youtube.com/watch?v=${video.id}`
         };
       });
+      } catch (error) {
+        console.warn(`Live lookup failed for ${channel.name} (${channel.id}): ${error.message}`);
+        return [];
+      }
     }));
     return results.flat().sort((a, b) => {
       if (a.status !== b.status) return a.status === 'LIVE NOW' ? -1 : 1;
