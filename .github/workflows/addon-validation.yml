@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - poc/youtube-stremio-development
+      - staging
+      - main
+  pull_request:
+    branches:
+      - staging
+      - main
   workflow_dispatch:
 
 permissions:
@@ -14,10 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout development branch
+      - name: Checkout the commit under test
         uses: actions/checkout@v4
-        with:
-          ref: poc/youtube-stremio-development
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
