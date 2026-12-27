@@ -1,27 +1,32 @@
 const { addonBuilder, serveHTTP } = require('stremio-addon-sdk');
-const { getChannelFeed } = require('./youtube');
+const { getChannelData, getLiveUpcoming } = require('./youtube');
 const { createHandlers } = require('./addon_handlers');
 const registry = require('./channel_registry.json');
 
-const channel = registry.channels.find(item => item.enabled && item.browseEnabled);
-if (!channel) throw new Error('No enabled browse channel is configured.');
+const channels = registry.channels || [];
+if (!channels.some(channel => channel.enabled && channel.browseEnabled)) {
+  throw new Error('No enabled browse channels are configured.');
+}
 
 const addon = new addonBuilder({
   id: 'com.gearoidm.youtubechannels',
-  version: '0.1.0',
+  version: '0.2.0',
   name: 'YouTube Channels',
-  description: 'Browse selected YouTube channels and play their latest uploads.',
-  resources: ['catalog', 'meta', 'stream'],
-  types: ['movie'],
-  idPrefixes: ['ustand:'],
-  catalogs: [{
-    type: 'movie',
-    id: channel.catalogId,
-    name: 'The United Stand — Latest Uploads'
-  }]
+  description: 'Browse live broadcasts, upcoming streams, YouTube channels and their uploads.',
+  resources: [
+    { name: 'catalog', types: ['movie', 'channel'] },
+    { name: 'meta', types: ['movie', 'channel'], idPrefixes: ['ytvideo:', 'ytchannel:'] },
+    { name: 'stream', types: ['movie'], idPrefixes: ['ytvideo:'] }
+  ],
+  types: ['movie', 'channel'],
+  idPrefixes: ['ytvideo:', 'ytchannel:'],
+  catalogs: [
+    { type: 'movie', id: 'youtube_live_upcoming', name: 'Live & Upcoming' },
+    { type: 'channel', id: 'youtube_channels', name: 'YouTube Channels' }
+  ]
 });
 
-const handlers = createHandlers({ channel, getChannelFeed });
+const handlers = createHandlers({ channels, getChannelData, getLiveUpcoming });
 addon.defineCatalogHandler(handlers.catalogHandler);
 addon.defineMetaHandler(handlers.metaHandler);
 addon.defineStreamHandler(handlers.streamHandler);
