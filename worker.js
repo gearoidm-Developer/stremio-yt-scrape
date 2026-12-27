@@ -6,7 +6,7 @@ import registry from './channel_registry.json';
 const channels = registry.channels || [];
 
 function buildInterface(env) {
-  const youtube = createYouTubeClient(env.YOUTUBEV3);
+  const youtube = createYouTubeClient(env.YOUTUBEV3, {\n    cacheTtlMs: Number(env.YOUTUBE_CACHE_TTL_MS || 3600000),\n    liveCacheTtlMs: Number(env.YOUTUBE_LIVE_CACHE_TTL_MS || 300000)\n  });
   const addon = new addonBuilder({
     id: 'com.gearoidm.youtubechannels',
     version: '0.3.0',
