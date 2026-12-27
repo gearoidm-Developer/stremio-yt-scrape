@@ -1,16 +1,8 @@
-name: Update YouTube Feed
 
 on:
   schedule:
     - cron: '0 * * * *'
   workflow_dispatch:
-
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
-defaults:
-  run:
-    working-directory: ${{ github.workspace }}
 
 jobs:
   update:
@@ -28,6 +20,7 @@ jobs:
         run: npm install axios xml2js
 
       - name: Run update script
+        working-directory: ${{ github.workspace }}
         run: node update_youtube_feed.js
 
       - name: Commit and push changes
