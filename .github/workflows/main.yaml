@@ -24,7 +24,7 @@ jobs:
         run: npm install axios xml2js
 
       - name: Run update script
-        run: node Update_youtube_feed.js
+        run: node update_youtube_feed.js
 
       - name: Commit and push changes
         run: |
