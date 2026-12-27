@@ -65,44 +65,6 @@ export default {
         'access-control-allow-headers': 'content-type'
       }});
     }
-    if (url.pathname === '/thumbnail.svg') {
-      const source = url.searchParams.get('src') || '';
-      const status = url.searchParams.get('status') === 'LIVE' ? 'LIVE' : 'UPCOMING';
-      const scheduled = url.searchParams.get('time') || '';
-      let imageUrl;
-      try {
-        imageUrl = new URL(source);
-      } catch {
-        return json({ error: 'Invalid thumbnail source' }, 400);
-      }
-      if (imageUrl.protocol !== 'https:' || !['i.ytimg.com', 'yt3.ggpht.com'].includes(imageUrl.hostname)) {
-        return json({ error: 'Thumbnail host is not allowed' }, 400);
-      }
-      const xml = value => String(value).replace(/[&<>"']/g, char => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
-      }[char]));
-      const localTime = scheduled && Number.isFinite(Date.parse(scheduled))
-        ? new Intl.DateTimeFormat('en-IE', {
-            timeZone: 'Europe/Dublin', day: '2-digit', month: 'short',
-            hour: '2-digit', minute: '2-digit', hour12: false
-          }).format(new Date(scheduled))
-        : '';
-      const label = status === 'LIVE' ? 'LIVE' : (localTime ? `UPCOMING · ${localTime}` : 'UPCOMING');
-      const badgeWidth = Math.max(112, Math.min(390, 52 + label.length * 15));
-      const colour = status === 'LIVE' ? '#ef3340' : '#f2b632';
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
-        <image href="${xml(imageUrl.href)}" xlink:href="${xml(imageUrl.href)}" width="1280" height="720" preserveAspectRatio="xMidYMid slice"/>
-        <rect x="34" y="30" width="${badgeWidth}" height="58" rx="29" fill="#101216" fill-opacity="0.88" stroke="#ffffff" stroke-opacity="0.16"/>
-        <circle cx="64" cy="59" r="9" fill="${colour}"/>
-        ${status === 'LIVE' ? '<circle cx="64" cy="59" r="15" fill="none" stroke="#ef3340" stroke-opacity="0.45" stroke-width="3"/>' : ''}
-        <text x="88" y="68" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="700" letter-spacing="1.2">${xml(label)}</text>
-      </svg>`;
-      return new Response(svg, { headers: {
-        'content-type': 'image/svg+xml; charset=utf-8',
-        'cache-control': 'public, max-age=60',
-        'access-control-allow-origin': '*'
-      }});
-    }
     if (url.pathname === '/health') {
       return json({ ok: true, service: 'stremio-youtube-addon', environment: env.ENVIRONMENT || 'unknown' });
     }
